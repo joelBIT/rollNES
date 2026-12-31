@@ -1,7 +1,7 @@
 import type { ButtonId, PadBindings } from "../types/types";
 
 /** The bit of the emulated controller's status word for each of its buttons */
-const BUTTON_BITS: Record<ButtonId, number> = {
+export const BUTTON_BITS: Record<ButtonId, number> = {
     a: 0x80, b: 0x40, select: 0x20, start: 0x10, up: 0x08, down: 0x04, left: 0x02, right: 0x01
 };
 

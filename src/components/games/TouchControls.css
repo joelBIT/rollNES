@@ -1,0 +1,82 @@
+.touch-controls {
+    touch-action: none;             /* No scrolling or zooming while playing */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    justify-self: center;
+    color: white;
+}
+
+.touch-dpad {
+    grid-area: dpad;
+    display: grid;
+    grid-template-areas:
+        ". up ."
+        "left . right"
+        ". down .";
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    width: clamp(8rem, 18vw, 12rem);
+    aspect-ratio: 1;
+
+    /* The center between the arms */
+    background: linear-gradient(#2b2b2b, #2b2b2b) center / 34% 34% no-repeat;
+}
+
+.touch-dpad__arm {
+    background: #2b2b2b;
+    border: 1px solid #555;
+}
+
+.touch-dpad__up { grid-area: up; border-radius: 8px 8px 0 0; }
+.touch-dpad__down { grid-area: down; border-radius: 0 0 8px 8px; }
+.touch-dpad__left { grid-area: left; border-radius: 8px 0 0 8px; }
+.touch-dpad__right { grid-area: right; border-radius: 0 8px 8px 0; }
+
+.touch-system {
+    grid-area: system;
+    display: flex;
+    gap: 1.5rem;
+    padding: 0.5rem;
+}
+
+.touch-actions {
+    grid-area: actions;
+    display: flex;
+    gap: 1rem;
+    padding: 0.5rem;
+}
+
+.touch-button-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: 'brandon-grotesque', sans-serif;
+    text-transform: uppercase;
+}
+
+.touch-label {
+    pointer-events: none;
+}
+
+.touch-pill {
+    width: 4.5rem;
+    height: 2rem;
+    border-radius: 1rem;
+    background: #2b2b2b;
+    border: 1px solid #555;
+}
+
+.touch-round {
+    width: clamp(3.75rem, 8vw, 5rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #a4161a;
+    border: 3px solid #5c0d10;
+}
+
+.touch-controls .pressed {
+    filter: brightness(1.8);
+}

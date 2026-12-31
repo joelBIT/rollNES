@@ -12,12 +12,13 @@ RollNES is a website for games released for the Nintendo Entertainment System (N
 
 ### Emulator
 - Keyboard and gamepad support for two players, with configurable buttons
+- Touch controls on tablets, for player 1
 - Automatic or manual choice of TV system (NTSC or PAL)
 - Progress is kept in the browser for games with battery saves
 - Over 70 cartridge mappers, including expansion audio chips
 - Runs in a Web Worker, with sound processed in an AudioWorklet
 
-Playing requires a desktop browser. Sound requires HTTPS or localhost.
+Playing requires a desktop or tablet browser. Tablets and other touch screens get on-screen controls for player 1. Sound requires HTTPS or localhost.
 
 ## Controls
 

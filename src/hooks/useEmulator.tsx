@@ -17,6 +17,7 @@ const SHUTDOWN_TIMEOUT = 3000;      // Milliseconds the worker gets to store the
  * @param enabled   Set to false to skip everything (for example on mobile devices). Hooks can't be called conditionally.
  * @returns         screenRef: attach to the element that should contain the canvas. reload: fetch the ROM again.
  *                  region, changeRegion: the TV system. A change restarts a running game, if the player agrees.
+ *                  setTouchButtons: the buttons held on the on-screen controls, which belong to player 1.
  *                  soundAvailable: false when the browser cannot play the sound.
  *                  error: a message if the emulator or the ROM could not be loaded, or the game stopped.
  */
@@ -26,12 +27,15 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
     region: RegionChoice,
     changeRegion: (region: RegionChoice) => void,
     soundAvailable: boolean,
-    error: string | null
+    error: string | null,
+    setTouchButtons: (buttons: number) => void
 } {
     const { getControllersConfiguration, padBindings } = useControllers();
     const screenRef = useRef<HTMLDivElement>(null);
     const workerRef = useRef<Worker | null>(null);
     const gameStartedRef = useRef(false);       // Once true, the keys of the controllers belong to the game
+    const touchButtonsRef = useRef(0);          // Held on the on-screen controls
+    const sendButtonsRef = useRef<(() => void) | null>(null);       // Sends gamepad and touch buttons to the running worker
     const configurationRef = useRef(getControllersConfiguration);
     const padBindingsRef = useRef(padBindings);
     const [region, setRegion] = useState<RegionChoice>(() => readItem("region") ?? "Auto");
@@ -152,7 +156,8 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         }
 
         function resumeAudio(): void {
-            if (audioContext.state === "suspended" && document.visibilityState === "visible") {
+            // Safari also has an "interrupted" state, for example after a phone call
+            if (audioContext.state !== "running" && audioContext.state !== "closed" && document.visibilityState === "visible") {
                 audioContext.resume().catch(() => {});      // Browsers may start audio suspended until the user interacts with the page
             }
         }
@@ -196,7 +201,21 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
 
         // The first gamepad to be used is player 1's and the next player 2's. An unplugged one's place is free again.
         const playerPads: (number | null)[] = PLAYERS.map(() => null);
-        let sentPadButtons: (number | null)[] = PLAYERS.map(() => 0);
+        let padButtons: number[] = PLAYERS.map(() => 0);
+        let sentButtons: (number | null)[] = PLAYERS.map(() => 0);
+
+        // Player 1 may use the touch controls and a gamepad at once
+        function sendButtons(): void {
+            const buttons = padButtons.map((value, player) => player === 0 ? value | touchButtonsRef.current : value);
+
+            if (buttons.some((value, i) => value !== sentButtons[i])) {
+                sentButtons = buttons;
+                worker.postMessage({ event: 'gamepad', value: buttons });
+                if (buttons.some(value => value !== 0)) {
+                    resumeAudio();
+                }
+            }
+        }
 
         function onGamepads(pads: Gamepad[]): void {
             playerPads.forEach((index, player) => {
@@ -211,28 +230,23 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
                 }
             }
 
-            const buttons = PLAYERS.map((player, i) => {
+            padButtons = PLAYERS.map((player, i) => {
                 const pad = pads.find(candidate => candidate.index === playerPads[i]);
                 return pad ? gamepadButtons(pad, padBindingsRef.current[player]) : 0;
             });
 
-            if (buttons.some((value, i) => value !== sentPadButtons[i])) {
-                sentPadButtons = buttons;
-                worker.postMessage({ event: 'gamepad', value: buttons });
-                if (buttons.some(value => value !== 0)) {
-                    resumeAudio();
-                }
-            }
+            sendButtons();
         }
 
         // A key let go while the window is out of focus sends no keyup, so every button is released when focus is lost
         function onBlur(): void {
+            touchButtonsRef.current = 0;        // A finger still down reports again when it moves
             worker.postMessage({ event: 'releaseAll' });
         }
 
         // That released the gamepads' buttons too. One still held on return can be read, so all are sent again
         function onFocus(): void {
-            sentPadButtons = PLAYERS.map(() => null);
+            sentButtons = PLAYERS.map(() => null);
         }
 
         let resumeWhenShown = false;        // True if there was sound to bring back when the page was hidden
@@ -254,6 +268,8 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         document.addEventListener("keyup", onKeyUp, true);
         document.addEventListener("keydown", onKeyDown, true);
         document.addEventListener("pointerdown", resumeAudio, true);
+        document.addEventListener("pointerup", resumeAudio, true);      // For touch, only the release counts as interaction
+        sendButtonsRef.current = sendButtons;
         document.addEventListener("visibilitychange", onVisibilityChange);
         window.addEventListener("blur", onBlur);
         window.addEventListener("focus", onFocus);
@@ -270,6 +286,9 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
             document.removeEventListener("keyup", onKeyUp, true);       // Same capture flag as when added
             document.removeEventListener("keydown", onKeyDown, true);
             document.removeEventListener("pointerdown", resumeAudio, true);
+            document.removeEventListener("pointerup", resumeAudio, true);
+            sendButtonsRef.current = null;
+            touchButtonsRef.current = 0;
             document.removeEventListener("visibilitychange", onVisibilityChange);
             window.removeEventListener("blur", onBlur);
             window.removeEventListener("focus", onFocus);
@@ -302,5 +321,10 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         workerRef.current?.postMessage({ event: 'region', value: next });
     }
 
-    return { screenRef, reload: () => { loadRom(); }, region, changeRegion, soundAvailable, error };
+    const setTouchButtons = useCallback((buttons: number): void => {
+        touchButtonsRef.current = buttons;
+        sendButtonsRef.current?.();
+    }, []);
+
+    return { screenRef, reload: () => { loadRom(); }, region, changeRegion, soundAvailable, error, setTouchButtons };
 }

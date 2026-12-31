@@ -97,6 +97,10 @@
         text-align: center;
     }
 
+    & .nes-play {
+        display: contents;
+    }
+
     & .nes-screen-frame {
         display: inline-block;
         padding: 20px;
@@ -160,5 +164,64 @@
 @media (max-width: 600px) {
     #emulator {
         padding-top: 2rem;
+    }
+}
+/* Touch screens: the screen is scaled to fit, with the controls on both sides of it */
+#emulator.has-touch {
+    flex-direction: column;
+    padding-top: 1rem;
+    padding-bottom: 2rem;
+
+    & #reload-emulator {
+        position: static;
+        flex-flow: row wrap;
+        justify-content: center;
+        max-width: none;
+
+        & #player1-controller,
+        & .reload-emulator__hint {
+            display: none;      /* About keys */
+        }
+    }
+
+    & .nes-play {
+        display: grid;
+        grid-template-areas:
+            "dpad screen actions"
+            "dpad system actions";
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1rem;
+        width: 100%;
+        padding: 0 1rem;
+        box-sizing: border-box;
+
+        & .nes-screen-frame {
+            grid-area: screen;
+            justify-self: center;
+            box-sizing: border-box;
+            width: min(100%, calc((100dvh - 9rem) * 256 / 240));
+            height: auto;
+            padding: 8px;
+
+            & .screen > canvas {
+                display: block;
+                width: 100%;
+                height: auto;
+                aspect-ratio: 256 / 240;
+                margin: 0;
+                border: none;
+            }
+        }
+    }
+}
+
+@media (orientation: portrait) {
+    #emulator.has-touch .nes-play {
+        grid-template-areas:
+            "screen screen"
+            "dpad actions"
+            "system system";
+        grid-template-columns: 1fr 1fr;
     }
 }

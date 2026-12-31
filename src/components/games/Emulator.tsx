@@ -1,7 +1,9 @@
 import type { ReactElement } from "react";
 import { useControllers } from "../../hooks/useControllers";
 import { useEmulator } from "../../hooks/useEmulator";
-import { isMobileDevice } from "../../utils";
+import { useTouchScreen } from "../../hooks/useTouchScreen";
+import { isPhone } from "../../utils";
+import { TouchControls } from "./TouchControls";
 import type { ButtonId, RegionChoice } from "../../types/types";
 import { BUTTON_LABELS } from "../../config/gamepads";
 
@@ -10,23 +12,24 @@ import "./Emulator.css";
 const PANEL_ORDER: ButtonId[] = ["up", "down", "left", "right", "select", "start", "a", "b"];
 
 /**
- * The Emulator should be run on the App if using a mobile device.
+ * The Emulator should be run on the App if using a phone. Touch screens get on-screen controls.
  */
 export function Emulator({gameId}: {gameId: number}): ReactElement {
     const { player1 } = useControllers();
-    const isMobile = isMobileDevice();
-    const { screenRef, reload, region, changeRegion, soundAvailable, error } = useEmulator(gameId, !isMobile);
+    const phone = isPhone();
+    const touch = useTouchScreen();
+    const { screenRef, reload, region, changeRegion, soundAvailable, error, setTouchButtons } = useEmulator(gameId, !phone);
 
-    if (isMobile) {
+    if (phone) {
         return (
             <section id="emulator">
-                <h2 className="mobile-app-text"> You should use RollNES on the App if you are using a mobile device. </h2> 
+                <h2 className="mobile-app-text"> You should use RollNES on the App if you are using a phone. </h2> 
             </section>
         );
     }
 
     return (
-        <section id="emulator">
+        <section id="emulator" className={touch ? "has-touch" : undefined}>
             <section id="reload-emulator">
                 <button className="retro-button" onClick={reload}> Reset </button>
 
@@ -65,8 +68,13 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
                 </p>
             </section>
 
-            <div className="nes-screen-frame">
-                <div className="screen" ref={screenRef}></div>
+            {/* Always rendered, as the canvas in it must survive the touch controls appearing */}
+            <div className="nes-play">
+                {touch && <TouchControls onChange={setTouchButtons} />}
+
+                <div className="nes-screen-frame">
+                    <div className="screen" ref={screenRef}></div>
+                </div>
             </div>
         </section>
     )

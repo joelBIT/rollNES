@@ -35,18 +35,15 @@ export function getAverageRating(reviews: { rating: number | null }[] | undefine
 }
 
 /**
- * @returns     true if the RollNES site is (probably) accessed on a mobile device. False otherwise.
+ * Tablets can play with the touch controls, so only phones are told to use the app. Android tablets leave "Mobile" out
+ * of their user agent. iPads can have it, and are recognized by name (iPadOS may also call itself a Mac).
+ *
+ * @returns     true if the RollNES site is (probably) accessed on a phone. False otherwise.
  */
-export function isMobileDevice(): boolean {
+export function isPhone(): boolean {
     const userAgent = navigator.userAgent;
 
-    if (/Mobi|Android/i.test(userAgent)) {
-        return true;
-    } else if (/Tablet|iPad/i.test(userAgent)) {
-        return true;
-    }
-
-    return false;
+    return !/iPad/i.test(userAgent) && /Mobi/i.test(userAgent);
 }
 
 /**
