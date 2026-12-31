@@ -36,15 +36,18 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
                 <label className="reload-emulator__region">
                     TV system
                     <select 
+                        className="tv-system-select"
                         value={region} 
                         onChange={(event) => { 
                             event.target.blur();        // The keys that follow are meant for the game
                             changeRegion(event.target.value as RegionChoice); 
                         }}
                     >
-                        <option value="Auto">Auto</option>
-                        <option value="NTSC">NTSC</option>
-                        <option value="PAL">PAL</option>
+                        <optgroup className="tv-system-select__options">
+                            <option value="Auto">Auto</option>
+                            <option value="NTSC">NTSC</option>
+                            <option value="PAL">PAL</option>
+                        </optgroup>
                     </select>
                 </label>
 
