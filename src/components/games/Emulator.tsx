@@ -28,8 +28,7 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
     return (
         <section id="emulator">
             <section id="reload-emulator">
-                <h3 className="reload-emulator__text"> Press reload if the game does not start </h3>
-                <button className="retro-button" onClick={reload}> Reload </button>
+                <button className="retro-button" onClick={reload}> Reset </button>
 
                 {error && <h3 className="message-failure" role="alert"> {error} </h3>}
                 {!soundAvailable && <h3 className="message-failure"> Sound needs a secure (HTTPS) connection </h3>}

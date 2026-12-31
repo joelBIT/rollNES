@@ -21,11 +21,6 @@
         background-color: transparent;
         color: white;
 
-        & .reload-emulator__text {
-            font-family: 'brandon-grotesque', sans-serif;
-            font-size: 1.2rem;
-        }
-
         & .reload-emulator__region {
             display: flex;
             align-items: center;

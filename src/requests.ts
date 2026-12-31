@@ -11,11 +11,16 @@ const CONTACT_MESSAGES_TABLE = "contact_messages";
 
 const REVIEW_COLUMNS = "id, game_id, reviewer_name, date, heading, rating, review, reviewer_id";
 
-const GAME_COLUMNS = "id, title, publisher, developer, category, players, cover, release_date, description";
+const GAME_WITH_REVIEWS = `
+    id, title, publisher, developer, category, players, cover, release_date, description,
+    reviews ( ${REVIEW_COLUMNS} )
+`;
 
-const PAGE_SIZE = 1000;         // The most rows Supabase returns for one request
+type CatalogReview = Pick<Tables<{ schema: "catalog" }, "reviews">, "id" | "game_id" | "reviewer_name" | "date" | "heading" | "rating" | "review" | "reviewer_id">;
 
-type CatalogGame = Pick<Tables<{ schema: "catalog" }, "games">, "id" | "title" | "publisher" | "developer" | "category" | "players" | "cover" | "release_date" | "description">;
+type CatalogGame = Pick<Tables<{ schema: "catalog" }, "games">, "id" | "title" | "publisher" | "developer" | "category" | "players" | "cover" | "release_date" | "description"> & {
+    reviews: CatalogReview[]
+};
 
 /**
  * Log the error and throw a new one with a message that is safe to show to the user.
@@ -39,42 +44,27 @@ function toRetroUser(user: User): RetroUser {
 
 
 /**
- * The games live in the "catalog" schema, which is shared with the 8-bit Catalog app.
+ * Games and reviews live in the "catalog" schema, which is shared with the 8-bit Catalog app.
  */
+function catalog() {
+    return supabase.schema("catalog");
+}
+
 function selectPlayableGames() {
-    return supabase.schema("catalog").from(GAMES_TABLE).select(GAME_COLUMNS).eq("rom", true);
+    return catalog().from(GAMES_TABLE).select(GAME_WITH_REVIEWS).eq("rom", true);
 }
 
-/**
- * The reviews are in the "public" schema and a query can't join across schemas, so they are fetched separately and added here.
- */
-async function addReviews(games: CatalogGame[]): Promise<Game[]> {
-    if (games.length === 0) {
-        return [];
-    }
-
-    const ids = games.map(game => game.id);
-    const reviews = new Map<number, Review[]>();
-
-    for (let from = 0; ; from += PAGE_SIZE) {
-        const { data, error } = await supabase.from(REVIEW_TABLE).select(REVIEW_COLUMNS).in("game_id", ids).order("id").range(from, from + PAGE_SIZE - 1);
-        throwIfError(error, "Failed to fetch reviews");
-
-        for (const review of data ?? []) {
-            const gameId = Number(review.game_id);        // Never null here, as the query filters on it
-            reviews.set(gameId, [...(reviews.get(gameId) ?? []), review]);
-        }
-
-        if ((data?.length ?? 0) < PAGE_SIZE) {
-            break;
-        }
-    }
-
-    return games.map(game => ({ ...toGameDetails(game), reviews: reviews.get(game.id) ?? [] }));
+/** The catalog's types allow empty columns, the app doesn't. */
+function toReview(review: CatalogReview): Review {
+    return {
+        ...review,
+        reviewer_name: review.reviewer_name ?? "Anonymous",
+        date: review.date ?? "",
+        rating: review.rating ?? 0
+    };
 }
 
-/** The catalog allows empty columns, the app doesn't. */
-function toGameDetails(game: CatalogGame): Omit<Game, "reviews"> {
+function toGame(game: CatalogGame): Game {
     return {
         id: game.id,
         title: game.title ?? "",
@@ -84,7 +74,8 @@ function toGameDetails(game: CatalogGame): Omit<Game, "reviews"> {
         players: game.players ?? 1,
         cover: game.cover ?? "",
         release_date: game.release_date ?? "",
-        description: game.description
+        description: game.description,
+        reviews: game.reviews.map(toReview)
     };
 }
 
@@ -144,7 +135,7 @@ export async function getAllGamesRequest(): Promise<Game[]> {
     const { data, error } = await selectPlayableGames().order("title");
     throwIfError(error, "Failed to fetch games");
 
-    return addReviews(data ?? []);
+    return (data ?? []).map(toGame);
 }
 
 /**
@@ -154,7 +145,7 @@ export async function getGameByIdRequest(id: number): Promise<Game | null> {
     const { data, error } = await selectPlayableGames().eq("id", id).maybeSingle();
     throwIfError(error, `Failed to fetch game with id ${id}`);
 
-    return data ? (await addReviews([data]))[0] : null;
+    return data ? toGame(data) : null;
 }
 
 /**
@@ -168,7 +159,7 @@ export async function getGamesByIdsRequest(ids: number[]): Promise<Game[]> {
     const { data, error } = await selectPlayableGames().in("id", ids);
     throwIfError(error, "Failed to fetch games");
 
-    return addReviews(data ?? []);
+    return (data ?? []).map(toGame);
 }
 
 
@@ -187,7 +178,7 @@ export async function getThreeMatchingGamesRequest(word: string): Promise<Game[]
     const { data, error } = await selectPlayableGames().ilike("title", `%${word}%`).limit(3);
     throwIfError(error, "Failed to search games");
 
-    return addReviews(data ?? []);
+    return (data ?? []).map(toGame);
 }
 
 
@@ -227,7 +218,7 @@ export async function subscribeToNewsletterRequest(email: string): Promise<void>
  * Send a POST request to create a review. The backend decides who the reviewer is, and limits how fast reviews can be posted.
  */
 export async function createReviewRequest(review: CreateReview): Promise<void> {
-    const { error } = await supabase.from(REVIEW_TABLE).insert(review);
+    const { error } = await catalog().from(REVIEW_TABLE).insert(review);
 
     if (error?.message === "rate_limited") {
         throw new RequestError("You are posting reviews too quickly. Please try again later.", error);
@@ -240,18 +231,18 @@ export async function createReviewRequest(review: CreateReview): Promise<void> {
  * Send a GET request to retrieve all reviews for the game with the supplied game ID.
  */
 export async function getReviewsByGameIdRequest(id: number): Promise<Review[]> {
-    const { data, error } = await supabase.from(REVIEW_TABLE).select(REVIEW_COLUMNS).eq("game_id", id);
+    const { data, error } = await catalog().from(REVIEW_TABLE).select(REVIEW_COLUMNS).eq("game_id", id);
     throwIfError(error, "Failed to fetch reviews");
-    return data ?? [];
+    return (data ?? []).map(toReview);
 }
 
 /**
  * Send a GET request to retrieve all reviews for the supplied user ID.
  */
 export async function getReviewsByUserIdRequest(id: string): Promise<Review[]> {
-    const { data, error } = await supabase.from(REVIEW_TABLE).select(REVIEW_COLUMNS).eq("reviewer_id", id);
+    const { data, error } = await catalog().from(REVIEW_TABLE).select(REVIEW_COLUMNS).eq("reviewer_id", id);
     throwIfError(error, "Failed to fetch reviews");
-    return data ?? [];
+    return (data ?? []).map(toReview);
 }
 
 

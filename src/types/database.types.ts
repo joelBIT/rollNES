@@ -470,7 +470,15 @@ export type Database = {
           reviewer_id?: string | null
           reviewer_name?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "reviews_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sessions: {
         Row: {
