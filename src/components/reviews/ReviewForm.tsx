@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useActionState, useEffect, useState, type ReactElement } from "react";
 import { useUser } from "../../hooks/useUser";
 import { useGames } from "../../hooks/useGames";
 import { Rating } from "./Rating";
@@ -36,6 +36,8 @@ export function ReviewForm({gameId, updateReviews}: {gameId: number, updateRevie
         const timer = setTimeout(() => setMessage(''), 5000);
         return () => clearTimeout(timer);
     }, [message, isError]);
+
+    const [, submitAction, isSubmitting] = useActionState(createReview, undefined);      // Pending until createReview is done
 
     async function createReview(): Promise<void> {
         if (rating === 0) {
@@ -98,7 +100,7 @@ export function ReviewForm({gameId, updateReviews}: {gameId: number, updateRevie
                 }
             </button>
         
-            <form action={createReview} className={isShowing ? "reviewForm review-dropdown" : "reviewForm"}>
+            <form action={submitAction} className={isShowing ? "reviewForm review-dropdown" : "reviewForm"}>
                 <section className="information-input">
                     <label className="input-label" htmlFor="name">
                         Name
@@ -162,8 +164,8 @@ export function ReviewForm({gameId, updateReviews}: {gameId: number, updateRevie
                     />
                 </section>
 
-                <button id="submitButton" className="sendButton">
-                    <span> Submit </span>
+                <button id="submitButton" className="sendButton" type="submit" disabled={isSubmitting}>
+                    <span> {isSubmitting ? "Submitting..." : "Submit"} </span>
                 </button>
             </form>
 
