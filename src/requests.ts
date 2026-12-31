@@ -1,6 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { RequestError } from "./errors";
+import { getSearchWords } from "./utils";
 import type { AuthenticationRequest, CreateReview, Game, RegisterRequest, RegistrationResult, RetroUser, Review } from "./types/types";
 import type { Tables, TablesInsert } from "./types/database.types";
 
@@ -172,10 +173,17 @@ export async function getGamesByIdsRequest(ids: number[]): Promise<Game[]> {
  **********/
 
 /**
- * Retrieve at most three playable games that have the supplied word in its title. Throws if the request fails.
+ * Retrieve at most three playable games that have all the words of the search term in their title, as the title filter
+ * of the Games page does. Throws if the request fails.
  */
-export async function getThreeMatchingGamesRequest(word: string): Promise<Game[]> {
-    const { data, error } = await selectPlayableGames().ilike("title", `%${word}%`).limit(3);
+export async function getThreeMatchingGamesRequest(term: string): Promise<Game[]> {
+    let query = selectPlayableGames();
+    for (const word of getSearchWords(term)) {
+        // A regular expression, as the API always reads * as a wildcard in ilike. Escaped, the word is matched as typed
+        query = query.filter("title", "imatch", word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    }
+
+    const { data, error } = await query.limit(3);
     throwIfError(error, "Failed to search games");
 
     return (data ?? []).map(toGame);

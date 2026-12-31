@@ -138,6 +138,13 @@ export function pluralize(count: number, word: string): string {
 export const FACET_FILTERS: FacetFilter[] = ["category", "players", "publisher", "developer"];
 
 /**
+ * The words of a title search, in lower case. A title matches when it includes all of them.
+ */
+export function getSearchWords(text: string): string[] {
+    return text.toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/**
  * Applies the filters to the games. Filters within the same type are mutually inclusive (any value matches). Filters are mutually
  * exclusive between types (a game must match every type that has a filter). A 'title' filter with several words requires the title
  * to include all words. With no filters, all games are returned.
@@ -152,7 +159,7 @@ export function filterGames(games: Game[], filters: AppliedFilter[], ignore?: Fi
     }
 
     const titleFilter: AppliedFilter | undefined = active.find((filter: AppliedFilter) => filter.type === "title");
-    const titleWords: string[] = titleFilter ? titleFilter.value.split(" ").map((word: string) => word.trim().toLowerCase()).filter(Boolean) : [];
+    const titleWords: string[] = titleFilter ? getSearchWords(titleFilter.value) : [];
 
     return games.filter((game: Game) =>
         FACET_FILTERS.every((type: FacetFilter) => {
