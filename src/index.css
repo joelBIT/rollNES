@@ -369,6 +369,14 @@ body {
     color: red;
 }
 
+.loading-text {
+    font-family: brandon-grotesque, sans-serif;
+    font-size: 1rem;
+    color: white;
+    width: 100%;
+    align-self: center;
+}
+
 @keyframes fadeInCarousel {
     from { 
         opacity: 0; 
