@@ -1,11 +1,43 @@
 # RollNES
 
-<br>
+RollNES is a website for games released for the Nintendo Entertainment System (NES). You can browse the games, read and write reviews, and play them in the browser. I created the emulator (also called RollNES) myself using JavaScript. It can be found in my _**nes-emulator**_ project here on GitHub. The site is built with React.
 
+## Features
 
-The RollNES site consists of games released for the Nintendo Entertainment System. It is possible to play these games in a browser. I created the emulator (called RollNES) myself using JavaScript. The emulator can be found in my <i><b>nes-emulator</b></i> project here on GitHub. React was used to create the site.
+### Site
+- Browse, search and filter games
+- Game pages with details, ratings and player reviews
+- Save favourite games
+- User accounts with a dashboard
 
-<br>
+### Emulator
+- Keyboard and gamepad support for two players, with configurable buttons
+- Automatic or manual choice of TV system (NTSC or PAL)
+- Progress is kept in the browser for games with battery saves
+- Over 70 cartridge mappers, including expansion audio chips
+- Runs in a Web Worker, with sound processed in an AudioWorklet
+
+Playing requires a desktop browser. Sound requires HTTPS or localhost.
+
+## Controls
+
+These are the default keys. They can be changed in the **Controller** tab of a game page.
+
+| Button | Player 1 | Player 2 |
+|--------|----------|----------|
+| Up, Down, Left, Right | Arrow keys | U, J, H, K |
+| A | Z | G |
+| B | X | F |
+| Start | S | T |
+| Select | A | R |
+
+The first gamepad you use belongs to player 1 and the next one to player 2.
+
+## Built with
+
+- React 19, React Router and TypeScript
+- Vite
+- Supabase (database, authentication and file storage)
 
 ## Screenshots
 
@@ -16,7 +48,3 @@ The RollNES site consists of games released for the Nintendo Entertainment Syste
 <br>
 
 <img width="1832" height="960" alt="rollnes2" src="https://github.com/user-attachments/assets/98429a48-8434-468d-b019-ddf06e58de7c" />
-
-
-
-
