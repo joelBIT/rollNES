@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactElement } from "react";
+import { lazy, Suspense, useId, useState, type ReactElement } from "react";
 import { useLoaderData } from "react-router";
 import { useFavourites } from "../../hooks/useFavourites";
 import { Cartridge, ControllerTab, Rating, ReviewList, Tabs, Tag } from "../../components";
@@ -8,6 +8,38 @@ import type { Game, Review } from "../../types/types";
 import "./GamePage.css";
 
 const Emulator = lazy(() => import("../../components/games/Emulator").then(module => ({ default: module.Emulator })));
+
+const LONG_DESCRIPTION = 1000;          // Characters. Longer descriptions only show their first paragraph until opened
+
+/**
+ * The description of a game. A long one is an accordion below its first paragraph, so that the reviews are easy to reach.
+ */
+function GameDescription({description}: {description: string | null}): ReactElement {
+    const [open, setOpen] = useState<boolean>(false);
+    const restId = useId();
+    const text = description?.trim() ?? "";
+    const [first, ...others] = text.split(/\r?\n/);
+    const rest = others.join("\n").trim();
+    const collapsible = text.length > LONG_DESCRIPTION && rest !== "";
+
+    return (
+        <section className="game-description">
+            <h2 className="description-heading">DESCRIPTION</h2>
+            <div className="description-text">
+                <p>{collapsible ? first : text}</p>
+
+                {collapsible && (
+                    <>
+                        <p id={restId} className="description-rest" hidden={!open}>{rest}</p>
+                        <button type="button" className="description-toggle" aria-expanded={open} aria-controls={restId} onClick={() => setOpen(!open)}>
+                            {open ? "Show less" : "Read more"}
+                        </button>
+                    </>
+                )}
+            </div>
+        </section>
+    );
+}
 
 /**
  * Page for a game. The key makes React create a fresh GameView for every game, so the active tab and the reviews
@@ -89,12 +121,7 @@ function GameView({game}: {game: Game}): ReactElement {
                             </section>
                         </section>
 
-                        <section className="game-description">
-                            <h2 className="description-heading">DESCRIPTION</h2>
-                            <p className="description-text">
-                                {game.description}
-                            </p>
-                        </section>
+                        <GameDescription description={game.description} />
                         
                     </section>
 

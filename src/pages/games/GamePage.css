@@ -45,6 +45,31 @@
                 line-height: 1.7;
                 color: #3f4247;
                 white-space: break-spaces;
+
+                & p {
+                    margin: 0;
+                }
+
+                & .description-rest {
+                    margin-top: 1.7em;
+                }
+
+                & .description-toggle {
+                    display: block;
+                    margin-top: 1rem;
+                    padding: 0;
+                    background: none;
+                    border: none;
+                    font: inherit;
+                    font-weight: 700;
+                    color: var(--red-dark);
+                    cursor: pointer;
+
+                    &:focus-visible {
+                        outline: 3px solid var(--color-active-link);
+                        outline-offset: 4px;
+                    }
+                }
             }
         }
     }
