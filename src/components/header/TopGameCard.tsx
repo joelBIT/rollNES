@@ -9,7 +9,7 @@ import "./TopGameCard.css";
  * Card for the most popular games (used in Header dropdown).
  */
 export function TopGameCard({game, close}: { game: Game, close: () => void}): ReactElement {
-    let navigate = useNavigate();
+    const navigate = useNavigate();
 
     function goToGamePage(): void {
         navigate(URL_GAMES_PAGE + "/" + game.id);

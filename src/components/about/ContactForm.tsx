@@ -1,6 +1,6 @@
 import { type ReactElement, useActionState } from "react";
 import { sendContactMessageRequest } from "../../requests";
-import { getErrorMessage } from "../../errors";
+import { getErrorMessage, reportError } from "../../errors";
 
 import "./ContactForm.css";
 

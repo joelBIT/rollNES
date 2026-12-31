@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { UserContext, type UserContextProvider } from "../contexts/UserContext";
+import { UserContext, type UserContextProvider } from "../contexts/user";
 
 
 export function useUser(): UserContextProvider {

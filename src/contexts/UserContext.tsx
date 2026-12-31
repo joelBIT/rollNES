@@ -1,19 +1,8 @@
-import { createContext, type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { getSessionUserRequest, loginRequest, logoutRequest, registrationRequest, subscribeToAuthChanges, updateProfileInformationRequest } from "../requests";
 import type { AuthenticationRequest, RegisterRequest, RetroUser } from "../types/types";
 import { isSameUser } from "../utils";
-
-export interface UserContextProvider {
-    user: RetroUser | null;
-    isAuthenticated: boolean;
-    isLoading: boolean;         // True until the initial session has been checked
-    login: (body: AuthenticationRequest) => Promise<void>;
-    register: (body: RegisterRequest) => Promise<boolean>;      // true if the user is signed in, false if email confirmation is needed first
-    logout: () => Promise<void>;
-    updateUser: (first_name: string, last_name: string) => Promise<void>;
-}
-
-export const UserContext = createContext<UserContextProvider | undefined>(undefined);
+import { UserContext } from "./user";
 
 export function UserProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<RetroUser | null>(null);

@@ -1,17 +1,9 @@
-import { createContext, type ReactElement, type ReactNode, useEffect, useMemo, useState } from "react";
-import { type Game } from "../types/types";
+import { type ReactElement, type ReactNode, useEffect, useMemo, useState } from "react";
+import type { Game } from "../types/types";
 import { getGamesByIdsRequest } from "../requests";
 import { reportError } from "../errors";
 import { readStoredIds, writeItem } from "../config/storage";
-
-export interface FavouriteGamesContextProvider {
-    favourites: Game[];
-    isFavourite: (game_id: number) => boolean;
-    addFavourite: (game: Game) => void;
-    removeFavouriteById: (id: number) => void;
-}
-
-export const FavouriteGamesContext = createContext<FavouriteGamesContextProvider | undefined>(undefined);
+import { FavouriteGamesContext } from "./favouriteGames";
 
 export function FavouriteGamesProvider({ children }: { children: ReactNode }): ReactElement {
     const [initialIds] = useState<number[]>(readStoredIds);

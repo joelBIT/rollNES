@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { FavouriteGamesContext, type FavouriteGamesContextProvider } from "../contexts/FavouriteGamesContext";
+import { FavouriteGamesContext, type FavouriteGamesContextProvider } from "../contexts/favouriteGames";
 
 export function useFavourites(): FavouriteGamesContextProvider {
     const context = useContext<FavouriteGamesContextProvider | undefined>(FavouriteGamesContext);

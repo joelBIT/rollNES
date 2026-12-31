@@ -91,7 +91,7 @@ export function GameCarousel(): ReactElement {
                         PHOTOS.map((photo, i) => (
                             <button
                                 key={photo.id}
-                                ref={(el: any) => (thumbRefs.current[i] = el)}
+                                ref={el => { if (el) thumbRefs.current[i] = el; }}
                                 onClick={() => go(i)}
                                 aria-label={`Show photo: ${photo.caption}`}
                                 className={`thumb${i === index ? " active" : ""}`}

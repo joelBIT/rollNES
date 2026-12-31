@@ -13,7 +13,7 @@ export function Carousel(): ReactElement {
 
     useEffect(() => {
         const id = setInterval(() => {
-            nextSlide();
+            setSlide(current => current === 2 ? 0 : current + 1);
         }, 5000);
 
         return () => {

@@ -1,20 +1,8 @@
-import { createContext, type ReactElement, type ReactNode, useState } from "react";
-import type { BindingOwner, Button, ButtonId, Controllers, GameController, PadBindings, PlayerNumber } from "../types/types";
+import { type ReactElement, type ReactNode, useState } from "react";
+import type { BindingOwner, Button, ButtonId, Controllers, PadBindings, PlayerNumber } from "../types/types";
 import { BUTTON_IDS, EMULATOR_BUTTON_NAMES, EMULATOR_BUTTON_ORDER, DEFAULT_PAD_BINDINGS, gamepad1, gamepad2, loadControllers, loadPadBindings, PLAYERS } from "../config/gamepads";
 import { removeItem, writeItem } from "../config/storage";
-
-export interface GameControllerContextProvider {
-    player1: GameController;
-    player2: GameController;
-    padBindings: Record<PlayerNumber, PadBindings>;
-    updatePadBinding: (player: PlayerNumber, button: ButtonId, index: number) => void;
-    updateBinding: (player: PlayerNumber, button: ButtonId, code: string) => void;
-    findBindingConflict: (player: PlayerNumber, button: ButtonId, code: string) => BindingOwner | null;
-    getControllersConfiguration: () => Button[];
-    resetConfiguration: () => void;
-}
-
-export const GameControllerContext = createContext<GameControllerContextProvider | undefined>(undefined);
+import { GameControllerContext } from "./gameController";
 
 /**
  * Keeps the keyboard and gamepad bindings of both players, and stores them.

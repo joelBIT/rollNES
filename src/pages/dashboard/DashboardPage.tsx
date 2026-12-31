@@ -21,8 +21,10 @@ export default function DashboardPage(): ReactElement {
     const navigate = useNavigate();
     const { user, isAuthenticated, isLoading, logout } = useUser();
 
+    const userId = user?.id;
+
     useEffect(() => {
-        if (active !== "Reviews" || !user) {
+        if (active !== "Reviews" || !userId) {
             return;
         }
 
@@ -30,13 +32,13 @@ export default function DashboardPage(): ReactElement {
         setLoading(true);
         setError("");
 
-        getReviewsByUserIdRequest(user.id)
+        getReviewsByUserIdRequest(userId)
             .then(result => { if (!cancelled) setReviews(result); })
             .catch(() => { if (!cancelled) setError("Could not load reviews"); })
             .finally(() => { if (!cancelled) setLoading(false); });
 
         return () => { cancelled = true; };
-    }, [active, user?.id]);
+    }, [active, userId]);
 
     useEffect(() => {
         if (!isLoading && !isAuthenticated) {

@@ -1,22 +1,9 @@
-import { createContext, type ReactElement, type ReactNode, useEffect, useMemo, useState } from "react";
-import { type AppliedFilter, type Filter, type FacetFilter, type Game, type LoadStatus } from "../types/types";
+import { type ReactElement, type ReactNode, useEffect, useMemo, useState } from "react";
+import type { AppliedFilter, Filter, FacetFilter, Game, LoadStatus } from "../types/types";
 import { getAllGamesRequest } from "../requests";
 import { reportError } from "../errors";
 import { FACET_FILTERS, filterGames } from "../utils";
-
-export interface GamesContextProvider {
-    games: Game[];
-    filteredGames: Game[];
-    loadStatus: LoadStatus;
-    appliedFilters: AppliedFilter[];
-    addFilter: (type: Filter, value: string) => void;
-    removeFilter: (type: Filter, value: string) => void;
-    matchesFilter: (type: FacetFilter, value: string) => number;
-    allFilterValues: (filter: FacetFilter) => string[];
-    loadGames: () => void;
-}
-
-export const GamesContext = createContext<GamesContextProvider | undefined>(undefined);
+import { GamesContext } from "./games";
 
 /**
  * Applies chosen filters to the list of all playable games. For each filter type, the values to offer (and how many games each

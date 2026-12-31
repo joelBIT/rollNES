@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { GameControllerContext, type GameControllerContextProvider } from "../contexts/GameControllerContext";
+import { GameControllerContext, type GameControllerContextProvider } from "../contexts/gameController";
 
 export function useControllers(): GameControllerContextProvider {
     const context = useContext<GameControllerContextProvider | undefined>(GameControllerContext);
