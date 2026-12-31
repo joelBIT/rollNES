@@ -61,6 +61,7 @@ function GameView({game}: {game: Game}): ReactElement {
     const { addFavourite, isFavourite, removeFavouriteById } = useFavourites();
     const favourite = isFavourite(game.id);
     const average = getAverageRating(reviews);
+    const releaseDate = convertDateToString(game.release_date);      // "" if the game has none
 
     return (
         <main id="gamePage">
@@ -104,7 +105,7 @@ function GameView({game}: {game: Game}): ReactElement {
                                 <section className="bottom-section">
                                     <section className="tags">
                                         <Tag text={game.players > 1 ? `${game.players} players` : game.players + " player"} />
-                                        <Tag text={convertDateToString(game.release_date)} />
+                                        {releaseDate && <Tag text={releaseDate} />}
                                     </section>
 
                                     <button 
