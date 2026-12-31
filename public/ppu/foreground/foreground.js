@@ -1,6 +1,9 @@
 import { Shifter } from "./shifter.js";
 import { OAM } from "./oam.js";
-import { Pixel, Type } from "../pixel.js";
+
+// Flags of the value getPixel() returns, above the five bits of the palette memory index
+export const BEHIND_BACKGROUND = 0x20;
+export const SPRITE_ZERO = 0x40;
 
 /**
  * The foreground consists of sprites. The NES supports 64 8x8 pixel sprites or 64 8x16 pixel sprites.
@@ -12,7 +15,6 @@ export class Foreground {
   spriteAddressLow = new Uint16Array(1);    // Location in character memory where to read sprite patterns from
   spriteAddressHigh = new Uint16Array(1);   // Location in character memory where to read sprite patterns from
   spriteZeroHitPossible = false;
-  spriteZeroBeingRendered = false;
   OAM = new OAM();        // Contains approximately 64 sprites (256 bytes), where each sprite's information occupies 4 bytes
   SPRITE_BYTES = 4;
 
@@ -22,10 +24,6 @@ export class Foreground {
 
   setPatternHigh(index, data) {
     this.shifter.setPatternHigh(index, data);
-  }
-
-  shift(index) {
-    this.shifter.shift(index);
   }
 
   getSpriteAddressLow() {
@@ -62,14 +60,6 @@ export class Foreground {
 
   setSpriteZeroHitPossible(value) {
     this.spriteZeroHitPossible = value;
-  }
-
-  isSpriteZeroHitPossible() {
-    return this.spriteZeroHitPossible;
-  }
-
-  isSpriteZeroBeingRendered() {
-    return this.spriteZeroBeingRendered;
   }
 
   /**
@@ -111,12 +101,18 @@ export class Foreground {
     return this.OAM.getData(this.OAM.getAddress());
   }
 
+  /**
+   * Each dot, the sprites count down to their X coordinate and are shifted out once they have reached it.
+   */
   spriteShift() {
-    for (let i = 0, sprite = 0; i < this.OAM.getSpriteCount(); i++, sprite += this.SPRITE_BYTES) {
-      if (this.OAM.getCoordinateX(sprite) > 0) {
-        this.OAM.decrementCoordinateX(sprite);
+    const {secondaryOAM, spriteCount} = this.OAM;
+    const {patternLow, patternHigh} = this.shifter;
+    for (let i = 0, x = 3; i < spriteCount; i++, x += this.SPRITE_BYTES) {
+      if (secondaryOAM[x] > 0) {
+        secondaryOAM[x]--;
       } else {
-        this.shift(i);
+        patternLow[i] <<= 1;
+        patternHigh[i] <<= 1;
       }
     }
   }
@@ -128,14 +124,6 @@ export class Foreground {
 
   getSpriteCount() {
     return this.OAM.getSpriteCount();
-  }
-
-  getOverflow() {
-    return this.OAM.getOverflow();
-  }
-
-  clearOverflow() {
-    this.OAM.clearOverflow();
   }
 
   getTileCellAndRow8by8(sprite, scanline) {
@@ -150,35 +138,28 @@ export class Foreground {
     return this.OAM.isFlippedHorizontally(sprite);
   }
 
-  getCoordinateX(sprite) {
-    return this.OAM.getCoordinateX(sprite);
-  }
-
   /**
    * Check if any pixel has 0 as an X coordinate (means it should be rendered). The pixels are in priority order so the
    * first occurrence of a pixel with X coordinate 0 is the one that should be rendered (given that the pixel is not
    * transparent). The rest of the pixels are skipped and this method returns.
    *
-   * @returns {Pixel}     the pixel to be rendered. An empty pixel if none is to be rendered.
+   * @returns {number}    the pixel's index in palette memory, 16 and up, with the flags above. 0 if there is none.
    */
   getPixel() {
-    let pixel = new Pixel(0x00, Type.FOREGROUND, 0x00);
-    this.spriteZeroBeingRendered = false;
-    for (let i = 0, sprite = 0; i < this.getSpriteCount(); i++, sprite += this.SPRITE_BYTES) {
-      if (this.getCoordinateX(sprite) === 0) {
-        pixel.setWord(this.shifter.getPixel(i));
-        pixel.setPalette(this.OAM.getSpritePalette(sprite));
-        pixel.setPriority(this.OAM.getSpritePriority(sprite));
-
-        if (pixel.getWord() !== 0) {    // If pixel is not transparent, it is rendered and rest is skipped because highest priority pixel comes before others
-          if (i === 0) {
-            this.spriteZeroBeingRendered = true;
-          }
-          break;
+    const {secondaryOAM, spriteCount} = this.OAM;
+    const {patternLow, patternHigh} = this.shifter;
+    for (let i = 0, sprite = 0; i < spriteCount; i++, sprite += this.SPRITE_BYTES) {
+      if (secondaryOAM[sprite + 3] === 0) {
+        const pixel = ((patternHigh[i] & 0x80) >> 6) | ((patternLow[i] & 0x80) >> 7);
+        if (pixel !== 0) {
+          const attributes = secondaryOAM[sprite + 2];
+          return 0x10 | ((attributes & 0x03) << 2) | pixel
+            | ((attributes & 0x20) !== 0 ? BEHIND_BACKGROUND : 0)
+            | (i === 0 ? SPRITE_ZERO : 0);
         }
       }
     }
-    return pixel;
+    return 0;
   }
 
   reset() {
@@ -186,7 +167,6 @@ export class Foreground {
     this.clearSpriteData();
     this.OAM.reset();
     this.spriteZeroHitPossible = false;
-    this.spriteZeroBeingRendered = false;
   }
 
   clearShifters() {

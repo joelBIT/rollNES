@@ -18,16 +18,11 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperSeven extends Mapper {
-  id = 7;
   mirrorMode = Mirror.HARDWARE;
   programBank = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {
@@ -56,6 +51,10 @@ export class MapperSeven extends Mapper {
 
   mapReadByPPU(address) {
     return this.programBank * this.EIGHT_KILOBYTES_BANK + address;
+  }
+
+  mapCharacterRAM(address) {
+    return address;     // Not banked, the board's register only picks the program bank
   }
 
   mirror() {

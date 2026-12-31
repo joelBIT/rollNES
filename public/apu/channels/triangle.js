@@ -16,7 +16,7 @@ import { Sequencer } from "../sequencer.js";
  *
  */
 export class TriangleChannel {
-  enabled = false;
+  active = false;         // True while the length counter is above zero, as told by ApuStatus
   halted = false;         // Length counter halt / linear counter start
   reloadLinear = false;
 
@@ -24,24 +24,9 @@ export class TriangleChannel {
     0x0, 0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF];
 
   linearCounter = new LengthCounter();    // gives the triangle shaped waveform.
-  lengthCounter = new LengthCounter();
-  output = 0.0;
   index = 0;
   sequencer = new Sequencer();
   linearCounterReloadValue = new Uint8Array(1);
-  REDUCE_VOLUME_BY_FACTOR = 12;     // Avoids that the Triangle Channel sounds much louder than the other channels.
-
-  setSequence() {
-    this.sequencer.setSequence();
-  }
-
-  clockCounter() {
-    this.lengthCounter.clock(this.enabled);
-  }
-
-  reloadTimer() {
-    this.sequencer.reloadTimer();
-  }
 
   setReloadValue(value) {
     this.sequencer.setReloadValue(value);
@@ -51,24 +36,12 @@ export class TriangleChannel {
     return this.sequencer.getReloadValue();
   }
 
-  clearCounter() {
-    this.lengthCounter.clear();
-  }
-
-  setCounter(index) {
-    this.lengthCounter.setCounter(index);
-  }
-
   setLinearCounterReloadValue(value) {
     this.linearCounterReloadValue[0] = value;
   }
 
-  setEnable(enable) {
-    this.enabled = enable;
-  }
-
-  isEnabled() {
-    return this.enabled;
+  setActive(active) {
+    this.active = active;
   }
 
   setHalt(halt) {
@@ -83,7 +56,7 @@ export class TriangleChannel {
     if (this.reloadLinear) {
       this.linearCounter.setCustomCounter(this.linearCounterReloadValue[0]);
     } else if (this.linearCounter.getCounter() > 0) {
-        this.linearCounter.clock(this.enabled);
+        this.linearCounter.clock(true);
     }
     if (!this.halted) {
       this.reloadLinear = false;
@@ -91,42 +64,47 @@ export class TriangleChannel {
   }
 
   /**
-   * The timer is decremented twice due to the Triangle Channel being clocked twice as often as the other channels.
+   * The triangle's timer runs at the CPU clock, twice as fast as the other channels, so it is clocked twice per call.
+   * Stepping one cycle at a time gives a period of exactly reload + 1 cycles, for odd and even values alike.
    */
   clock() {
-    if (this.enabled) {
-      this.sequencer.decrementTimer();
-      this.sequencer.decrementTimer();
-      if (this.sequencer.getTimer() === 0xFFFF || this.sequencer.getTimer() === 0xFFFE) {
-        this.sequencer.reloadTimer();
-        this.sequencer.setOutput(this.sequenceTable[this.index++]/this.REDUCE_VOLUME_BY_FACTOR);
-        if (this.sequencer.getReloadValue() < 2) {
-          // ultrasonic
-          this.sequencer.setOutput(7.5/this.REDUCE_VOLUME_BY_FACTOR);
-        }
-        this.index &= 0x1F;
+    this.clockTimer();
+    this.clockTimer();
+  }
+
+  /**
+   * The timer always runs, but the waveform only moves on while both counters are above zero. A silenced channel stays
+   * at the step it had reached, and carries on from there.
+   */
+  clockTimer() {
+    this.sequencer.decrementTimer();
+    if (this.sequencer.getTimer() !== 0xFFFF) {
+      return;
+    }
+    this.sequencer.reloadTimer();
+    if (this.active && this.linearCounter.getCounter() > 0) {
+      this.sequencer.setOutput(this.sequenceTable[this.index++]);      // 0 - 15, as the mixer expects
+      if (this.sequencer.getReloadValue() < 2) {
+        // ultrasonic
+        this.sequencer.setOutput(7.5);      // Stored as 7, the output is a byte
       }
+      this.index &= 0x1F;
     }
   }
 
   /**
-   * Maintain current output value to avoid popping audio.
+   * The level holds while the channel is silenced, as dropping to zero would pop.
    */
   getOutput() {
-    if (this.lengthCounter.getCounter() > 0 && this.linearCounter.getCounter() > 0) {
-      this.output = this.sequencer.getOutput();
-    }
-    return this.output;
+    return this.sequencer.getOutput();
   }
 
   reset() {
     this.linearCounter.reset();
-    this.lengthCounter.reset();
-    this.output = 0.0;
     this.linearCounterReloadValue[0] = 0x00;
     this.index = 0;
     this.sequencer.reset();
-    this.enabled = false;
+    this.active = false;
     this.reloadLinear = false;
     this.halted = false;
   }

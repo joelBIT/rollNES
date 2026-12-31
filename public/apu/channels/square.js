@@ -1,4 +1,3 @@
-import { LengthCounter } from "../counter.js";
 import { Sequencer } from "../sequencer.js";
 import { Envelope } from "../envelope.js";
 import { Sweeper } from "../sweeper.js";
@@ -27,20 +26,13 @@ import { Sweeper } from "../sweeper.js";
  */
 export class SquareChannel {
   id;
-  frequency = 0.0;
-  dutyCycle = 0.0;
-  amplitude = 1;
-  pi = 3.14159;
-  harmonics = 20;
-  enabled = false;
-  halted = false;
+  waveform = 0;       // The 8 steps of the selected duty cycle, one bit each
+  step = 0;           // Position in the waveform. It is kept when the pitch or the duty cycle changes
+  active = false;     // True while the length counter is above zero, as told by ApuStatus
+  halted = false;     // Makes the envelope loop
 
-  dutyCycleSequences = [{duty: 0.125, waveform: 0b01000000}, {duty: 0.250, waveform: 0b01100000},
-                        {duty: 0.500, waveform: 0b01111000}, {duty: 0.750, waveform: 0b10011111}];
+  dutyCycleSequences = [0b01000000, 0b01100000, 0b01111000, 0b10011111];    // 12.5%, 25%, 50%, 75%
 
-  linearCounter = new LengthCounter();
-  lengthCounter = new LengthCounter();
-  output = 0.0;
   sequencer = new Sequencer();
   envelope = new Envelope();
   sweeper = new Sweeper();
@@ -61,16 +53,15 @@ export class SquareChannel {
     this.envelope.setDisable(disable);
   }
 
-  haltCounter(halt) {
-    this.lengthCounter.setHalt(halt);
-  }
-
   startEnvelope() {
     this.envelope.start();
   }
 
-  setSequence() {
-    this.sequencer.setSequence();
+  /**
+   * Starts the waveform over, as a write to $4003 or $4007 does.
+   */
+  restartSequence() {
+    this.step = 0;
   }
 
   setSweeper(data) {
@@ -78,29 +69,11 @@ export class SquareChannel {
   }
 
   setDuty(index) {
-    const sequence = this.dutyCycleSequences[index];
-    this.sequencer.setOutputWaveForm(sequence.waveform);
-    this.dutyCycle = sequence.duty;
-  }
-
-  clockCounter() {
-    this.lengthCounter.clock(this.enabled);
-  }
-
-  clearCounter() {
-    this.lengthCounter.clear();
-  }
-
-  reloadTimer() {
-    this.sequencer.reloadTimer();
+    this.waveform = this.dutyCycleSequences[index];
   }
 
   setReloadValue(value) {
     this.sequencer.setReloadValue(value);
-  }
-
-  trackSweeper() {
-    this.sweeper.track(this.sequencer.getReloadValue());
   }
 
   getSequencerReload() {
@@ -111,75 +84,34 @@ export class SquareChannel {
     this.envelope.clock(this.halted);
   }
 
-  setCounter(index) {
-    this.lengthCounter.setCounter(index);
-  }
-
-  setEnable(enable) {
-    this.enabled = enable;
-  }
-
-  isEnabled() {
-    return this.enabled;
+  setActive(active) {
+    this.active = active;
   }
 
   setHalt(halt) {
     this.halted = halt;
   }
 
-  approxsin(t) {
-    let j = t * 0.15915;
-    j = j - Math.floor(j);
-    return 20.785 * j * (j - 0.5) * (j - 1.0);
-  };
-
-  sample(time) {
-    let a = 0.0;
-    let b = 0.0;
-    let p = this.dutyCycle * 2.0 * this.pi;
-
-    for (let n = 1; n < this.harmonics; n++) {
-      let c = n * this.frequency * 2.0 * this.pi * time;
-      a += -this.approxsin(c) / n;
-      b += -this.approxsin(c - p * n) / n;
-    }
-
-    return (2.0 * this.amplitude / this.pi) * (a - b);
-  }
-
   clock() {
-    if (this.enabled) {
-      this.sequencer.decrementTimer();
-      if (this.sequencer.getTimer() === 0xFFFF) {
-        this.sequencer.reloadTimer();
-        this.sequencer.setSequence(((this.sequencer.getSequence() & 0x0001) << 7) | ((this.sequencer.getSequence() & 0x00FE) >> 1));
-        this.sequencer.setOutput(this.sequencer.getSequence() & 0x00000001);
-      }
+    this.sequencer.decrementTimer();
+    if (this.sequencer.getTimer() === 0xFFFF) {
+      this.sequencer.reloadTimer();
+      this.step = (this.step + 1) & 0x07;
     }
   }
 
-  getOutput(time) {
-    this.frequency = 1789773.0 / (16.0 * (this.sequencer.getReloadValue() + 1));
-    this.amplitude = (this.envelope.getOutput() - 1) / 16.0;
-    const sample = this.sample(time);
-
-    if (this.lengthCounter.getCounter() > 0 && this.sequencer.getTimer() >= 8 && !this.sweeper.isMuted() && this.envelope.getOutput() > 2) {
-      this.output += (sample - this.output) * 0.5;
-    } else {
-      this.output = 0.0;
+  getOutput() {
+    if (this.active && !this.sweeper.isMuted(this.sequencer.getReloadValue(), this.id)) {
+      return ((this.waveform >> this.step) & 0x01) * this.envelope.getOutput();     // 0 - 15
     }
-    return this.output;
+    return 0.0;
   }
 
   reset() {
-    this.frequency = 0.0;
-    this.dutyCycle = 0.0;
-    this.amplitude = 1;
-    this.enabled = false;
+    this.waveform = 0;
+    this.step = 0;
+    this.active = false;
     this.halted = false;
-    this.linearCounter.reset();
-    this.lengthCounter.reset();
-    this.output = 0.0;
     this.sequencer.reset();
     this.envelope.reset();
     this.sweeper.reset();

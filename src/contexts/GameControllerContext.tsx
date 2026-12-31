@@ -1,11 +1,13 @@
 import { createContext, type ReactElement, type ReactNode, useState } from "react";
-import type { BindingOwner, Button, ButtonId, Controllers, GameController, PlayerNumber } from "../types/types";
-import { BUTTON_IDS, EMULATOR_BUTTON_NAMES, EMULATOR_BUTTON_ORDER, gamepad1, gamepad2, loadControllers, PLAYERS } from "../config/gamepads";
+import type { BindingOwner, Button, ButtonId, Controllers, GameController, PadBindings, PlayerNumber } from "../types/types";
+import { BUTTON_IDS, EMULATOR_BUTTON_NAMES, EMULATOR_BUTTON_ORDER, DEFAULT_PAD_BINDINGS, gamepad1, gamepad2, loadControllers, loadPadBindings, PLAYERS } from "../config/gamepads";
 import { removeItem, writeItem } from "../config/storage";
 
 export interface GameControllerContextProvider {
     player1: GameController;
     player2: GameController;
+    padBindings: Record<PlayerNumber, PadBindings>;
+    updatePadBinding: (player: PlayerNumber, button: ButtonId, index: number) => void;
     updateBinding: (player: PlayerNumber, button: ButtonId, code: string) => void;
     findBindingConflict: (player: PlayerNumber, button: ButtonId, code: string) => BindingOwner | null;
     getControllersConfiguration: () => Button[];
@@ -15,11 +17,11 @@ export interface GameControllerContextProvider {
 export const GameControllerContext = createContext<GameControllerContextProvider | undefined>(undefined);
 
 /**
- * Builds a controller from stored data, falling back to the defaults for anything missing or invalid.
- * Also reads the old storage format, where each button was stored as { name, value }.
+ * Keeps the keyboard and gamepad bindings of both players, and stores them.
  */
 export function GameControllerProvider({ children }: { children: ReactNode }): ReactElement {
-      const [controllers, setControllers] = useState<Controllers>(loadControllers);
+    const [controllers, setControllers] = useState<Controllers>(loadControllers);
+    const [padBindings, setPadBindings] = useState(loadPadBindings);
 
     /**
      * Returns the button (of either player) that already uses the supplied key code, or null if the key is free.
@@ -50,18 +52,37 @@ export function GameControllerProvider({ children }: { children: ReactNode }): R
         writeItem("controllers", { player1: next[1], player2: next[2] });
     }
 
+    /**
+     * Binds a gamepad button to one button of one player, and takes it from that player's other buttons.
+     */
+    function updatePadBinding(player: PlayerNumber, button: ButtonId, index: number): void {
+        const bindings: PadBindings = { ...padBindings[player] };
+
+        for (const id of BUTTON_IDS) {
+            bindings[id] = bindings[id].filter(other => other !== index);
+        }
+
+        bindings[button] = [index];
+
+        const next = { ...padBindings, [player]: bindings };
+        setPadBindings(next);
+        writeItem("gamepads", { player1: next[1], player2: next[2] });
+    }
+
     function resetConfiguration(): void {
+        setPadBindings({ 1: DEFAULT_PAD_BINDINGS, 2: DEFAULT_PAD_BINDINGS });
+        removeItem("gamepads");
         setControllers({ 1: gamepad1, 2: gamepad2 });
         removeItem("controllers");
     }
 
     /**
-     * The configuration in the format the emulator expects: one { name, value } entry per button, with player 2's names suffixed by "2".
+     * The configuration in the format the emulator expects: one { button, value } entry per button, with player 2's names suffixed by "2".
      */
     function getControllersConfiguration(): Button[] {
         return PLAYERS.flatMap((player: PlayerNumber) =>
             EMULATOR_BUTTON_ORDER.map((id: ButtonId) => ({
-                name: EMULATOR_BUTTON_NAMES[id] + (player === 2 ? "2" : ""),
+                button: EMULATOR_BUTTON_NAMES[id] + (player === 2 ? "2" : ""),
                 value: controllers[player][id]
             }))
         );
@@ -69,7 +90,7 @@ export function GameControllerProvider({ children }: { children: ReactNode }): R
 
     return (
         <GameControllerContext.Provider value={{ 
-            player1: controllers[1], player2: controllers[2], updateBinding, findBindingConflict, getControllersConfiguration, resetConfiguration 
+            player1: controllers[1], player2: controllers[2], padBindings, updatePadBinding, updateBinding, findBindingConflict, getControllersConfiguration, resetConfiguration 
         }}>
             { children }
         </GameControllerContext.Provider>

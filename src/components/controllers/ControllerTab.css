@@ -36,6 +36,11 @@
                     font-weight: 800;
                     color: var(--color-white);
                 }
+
+                & small {
+                    display: block;
+                    font-size: 0.75rem;
+                }
             }
         }
     }

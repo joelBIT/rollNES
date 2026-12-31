@@ -4,7 +4,7 @@ import { Mapper } from "./mapper.js";
 /**
  * Mapper 1 is used to designate the SxROM boardset, all of which use Nintendo's MMC1.
  *
- * CPU $6000-$7FFF: 8 KB PRG RAM bank, (optional)
+ * CPU $6000-$7FFF: 8 KB PRG RAM bank, (optional), switchable on boards with 16 or 32 KB
  * CPU $8000-$BFFF: 16 KB PRG ROM bank, either switchable or fixed to the first bank
  * CPU $C000-$FFFF: 16 KB PRG ROM bank, either fixed to the last bank or switchable
  * PPU $0000-$0FFF: 4 KB switchable CHR bank
@@ -24,43 +24,88 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperOne extends Mapper {
-  id = 1;
   mirrorMode = Mirror.HARDWARE;
 
   shiftRegister = new Uint8Array(1);
   writeCounter = new Uint8Array(1);
   controlRegister = new Uint8Array(1);
 
-  programBank = new Uint8Array(2);
-  characterBank = new Uint8Array(2);
+  // Kept as written. Which banks they select depends on the control register at the time of each access.
+  characterRegister = new Uint8Array(2);
+  programRegister = new Uint8Array(1);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }
 
-  getId() {
-    return this.id;
-  }
-
+  /**
+   * PRG ROM bank mode, bits 2 and 3 of the control register:
+   *  0, 1: switch 32 KB at $8000, ignoring the low bit of the bank number
+   *  2:    fix the first bank at $8000 and switch 16 KB at $C000
+   *  3:    fix the last bank at $C000 and switch 16 KB at $8000
+   *
+   * The program register only reaches 256 KB. Boards with 512 KB (SUROM, used by Dragon Warrior III and IV) use bit 4
+   * of the first character register to choose the half, and the modes above work within that half.
+   */
   mapReadByCPU(address) {
-    if (this.controlRegister[0] & 0x08) {
-      if (address >= 0x8000 && address <= 0xBFFF) {
-        return this.programBank[0] * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
-      }
-      if (address >= 0xC000 && address <= 0xFFFF) {
-        return this.programBank[1] * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
-      }
-    } else {
-      return this.programBank[0] * this.THIRTY_TWO_KILOBYTES_BANK + (address & 0x7FFF);
+    if (address < 0x8000) {
+      return -1;      // PRG RAM disabled: nothing is mapped, so there is no ROM address
     }
+    const programMode = (this.controlRegister[0] >> 2) & 0x03;
+    const half = this.programBanks > 16 ? this.characterRegister[0] & 0x10 : 0;     // First bank of the 256 KB half
+    const bank = half | (this.programRegister[0] & 0x0F);
+
+    if (programMode < 2) {
+      return (bank >> 1) * this.THIRTY_TWO_KILOBYTES_BANK + (address & 0x7FFF);
+    }
+
+    const upper = address >= 0xC000;
+    if (programMode === 2) {
+      return (upper ? bank : half) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
+    }
+    const last = half | (Math.min(this.programBanks, 16) - 1);
+    return (upper ? last : bank) * this.SIXTEEN_KILOBYTES_BANK + (address & 0x3FFF);
   }
 
-  mapWriteByCPU(address, data) {
+  /**
+   * Boards with CHR RAM have no use for bits 2 and 3 of the first character register as CHR bank bits, so those with
+   * more than 8 KB of PRG RAM (SOROM and SXROM) select its 8 KB bank with them.
+   */
+  mapProgramRAM(address) {
+    // Boards with CHR ROM and more than 8 KB of RAM pick the bank with another bit than those with CHR RAM
+    if (address >= 0x8000 || !this.isProgramRAMEnabled()
+        || (this.characterBanks > 0 && this.programRamBytes <= this.EIGHT_KILOBYTES_BANK)) {
+      return -1;
+    }
+    const bank = this.characterBanks > 0 ? (this.characterRegister[0] >> 4) & 0x01
+        : (this.characterRegister[0] >> 2) & 0x03;
+    return bank * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
+  }
+
+  /**
+   * Bit 4 of the program register disables the PRG RAM, leaving $6000-$7FFF open.
+   */
+  isProgramRAMEnabled() {
+    return (this.programRegister[0] & 0x10) === 0;
+  }
+
+  handlesProgramRAM() {
+    return !this.isProgramRAMEnabled();
+  }
+
+  /**
+   * The serial port takes no bit from a write on the cycle after another write, which read-modify-write instructions
+   * make. A reset (bit 7) is never ignored.
+   */
+  mapWriteByCPU(address, data, followsWrite = false) {
+    if (address < 0x8000) {
+      return;     // A write to disabled PRG RAM, the serial port does not see it
+    }
     if (data & 0x80) {
       this.shiftRegister[0] = 0x00;
       this.writeCounter[0] = 0;
       this.controlRegister[0] = this.controlRegister[0] | 0x0C;
-    } else {
+    } else if (!followsWrite) {
       this.shiftRegister[0] |= (data & 0x01) << this.writeCounter[0];
       this.writeCounter[0]++;
       
@@ -85,27 +130,11 @@ export class MapperOne extends Mapper {
               break;
           }
         } else if (targetRegister === 1) {      // 0xA000 - 0xBFFF
-          if (this.controlRegister[0] & 0x10) {
-            this.characterBank[0] = this.shiftRegister[0] & 0x1F;      // 4K CHR Bank at PPU 0x0000
-          } else {
-            this.characterBank[0] = (this.shiftRegister[0] & 0x1E) >> 1;        // 8K CHR Bank at PPU 0x0000
-          }
+          this.characterRegister[0] = this.shiftRegister[0];
         } else if (targetRegister === 2) {      // 0xC000 - 0xDFFF
-          if (this.controlRegister[0] & 0x10) {
-            this.characterBank[1] = this.shiftRegister[0] & 0x1F;      // 4K CHR Bank at PPU 0x1000
-          }
-        } else if (targetRegister === 3) {      // 0xE000 - 0xFFFF
-          const programMode = (this.controlRegister[0] >> 2) & 0x03;
-
-          if (programMode === 0 || programMode === 1) {
-            this.programBank[0] = (this.shiftRegister[0] & 0x0E) >> 1;  // Set 32K PRG Bank at CPU 0x8000
-          } else if (programMode === 2) {
-            this.programBank[0] = 0;                              // Fix 16KB PRG Bank at CPU 0x8000 to First Bank
-            this.programBank[1] = this.shiftRegister[0] & 0x0F;   // Set 16KB PRG Bank at CPU 0xC000
-          } else if (programMode === 3) {
-            this.programBank[0] = this.shiftRegister[0] & 0x0F;                 // Set 16KB PRG Bank at CPU 0x8000
-            this.programBank[1] = this.programBanks - 1;                      // Fix 16KB PRG Bank at CPU 0xC000 to Last Bank
-          }
+          this.characterRegister[1] = this.shiftRegister[0];
+        } else {                                // 0xE000 - 0xFFFF
+          this.programRegister[0] = this.shiftRegister[0];
         }
         this.shiftRegister[0] = 0x00;
         this.writeCounter[0] = 0;
@@ -113,17 +142,18 @@ export class MapperOne extends Mapper {
     }
   }
 
+  /**
+   * Bit 4 of the control register selects two 4 KB banks, or one 8 KB bank that ignores the low bit of the number.
+   */
   mapReadByPPU(address) {
     if (this.controlRegister[0] & 0x10) {
-      if (address <= 0x0FFF) {
-        return this.characterBank[0] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
-      }
-      if (address <= 0x1FFF) {
-        return this.characterBank[1] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
-      }
+      return this.characterRegister[address >> 12] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
     }
-    
-    return this.characterBank[0] * this.EIGHT_KILOBYTES_BANK + address;
+    return (this.characterRegister[0] >> 1) * this.EIGHT_KILOBYTES_BANK + address;
+  }
+
+  mapCharacterRAM(address) {
+    return this.mapReadByPPU(address);      // CHR RAM is banked the same way as CHR ROM
   }
 
   mirror() {
@@ -132,15 +162,11 @@ export class MapperOne extends Mapper {
 
   reset() {
     this.mirrorMode = Mirror.HARDWARE;
-    this.controlRegister[0] = 0x1C;
+    this.controlRegister[0] = 0x0C;     // Last bank fixed at $C000, 8 KB of character memory
     this.shiftRegister[0] = 0x00;
     this.writeCounter[0] = 0x00;
 
-    for (let i = 0; i < this.characterBank.length; i++) {
-      this.characterBank[0] = 0;
-    }
-
-    this.programBank[0] = 0;
-    this.programBank[1] = this.programBanks - 1;
+    this.characterRegister.fill(0);
+    this.programRegister[0] = 0;
   }
 }

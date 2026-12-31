@@ -19,7 +19,6 @@ import { Mirror } from "../../mirror.js";
  *
  */
 export class MapperNine extends Mapper {
-  id = 9;
   mirrorMode = Mirror.HARDWARE;
 
   latchDataA = new Uint8Array(2);
@@ -33,10 +32,6 @@ export class MapperNine extends Mapper {
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   /**
@@ -161,7 +156,7 @@ export class MapperNine extends Mapper {
      *
      */
     if (address >= 0xF000 && address <= 0xFFFF) {
-      this.mirrorMode = data & 0x01 === 0 ? Mirror.VERTICAL : Mirror.HORIZONTAL;
+      this.mirrorMode = ((data & 0x01) === 0) ? Mirror.VERTICAL : Mirror.HORIZONTAL;
     }
   }
 
@@ -172,24 +167,24 @@ export class MapperNine extends Mapper {
    * PPU reads $1FE8 through $1FEF: latch 1 is set to $FE for subsequent reads
    */
   mapReadByPPU(address) {
-      if (address === 0x0FD8) {
-        this.chrLatchA = 0xFD;
-        this.characterBank[0] = this.latchDataA[0];
-      } else if (address === 0x0FE8) {
-        this.chrLatchA = 0xFE;
-        this.characterBank[0] = this.latchDataA[1];
-      } else if (address >= 0x1FD8 && address <= 0x1FDF) {
-        this.chrLatchB = 0xFD;
-        this.characterBank[1] = this.latchDataB[0];
-      } else if (address >= 0x1FE8 && address <= 0x1FEF) {
-        this.chrLatchB = 0xFE;
-        this.characterBank[1] = this.latchDataB[1];
-      }
-      if (address <= 0x0FFF) {
-        return this.characterBank[0] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
-      }
+    // The byte being fetched still comes from the old bank, the latch only affects the fetches that follow
+    const bank = address <= 0x0FFF ? this.characterBank[0] : this.characterBank[1];
+    const mapped = bank * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
 
-      return this.characterBank[1] * this.FOUR_KILOBYTES_BANK + (address & 0x0FFF);
+    if (address === 0x0FD8) {
+      this.chrLatchA = 0xFD;
+      this.characterBank[0] = this.latchDataA[0];
+    } else if (address === 0x0FE8) {
+      this.chrLatchA = 0xFE;
+      this.characterBank[0] = this.latchDataA[1];
+    } else if (address >= 0x1FD8 && address <= 0x1FDF) {
+      this.chrLatchB = 0xFD;
+      this.characterBank[1] = this.latchDataB[0];
+    } else if (address >= 0x1FE8 && address <= 0x1FEF) {
+      this.chrLatchB = 0xFE;
+      this.characterBank[1] = this.latchDataB[1];
+    }
+    return mapped;
   }
 
   mirror() {

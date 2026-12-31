@@ -13,6 +13,9 @@ import { Mirror } from "../mirror.js";
  *  Byte 11 (10) corresponds to TV system, PRG-RAM presence.
  *  Bytes 12-16 (11-15) is unused padding.
  *
+ *  A NES 2.0 header uses the later bytes differently. Of those, the low nybble of the 9th byte (8) holds bits 8-11 of
+ *  the mapper number, and the 10th byte (9) the upper bits of the PRG ROM (low nybble) and CHR ROM (high nybble) sizes.
+ *
  *
  *  Byte 7:
  * 76543210
@@ -48,35 +51,121 @@ export class FormatHeader {
       this.header.getUint8(2) === 0x53 && this.header.getUint8(3) === 0x1A;
   }
 
-  getProgramChunks() {
-    return this.header.getUint8(4);
+  /**
+   * @returns {number}    the size of the PRG ROM in bytes
+   */
+  getProgramSize() {
+    return this.getRomSize(this.header.getUint8(4), this.header.getUint8(9) & 0x0F, 0x4000);
   }
 
-  getCharacterChunks() {
-    return this.header.getUint8(5);
+  /**
+   * @returns {number}    the size of the CHR ROM in bytes, 0 if the board uses CHR RAM
+   */
+  getCharacterSize() {
+    return this.getRomSize(this.header.getUint8(5), this.header.getUint8(9) >> 4, 0x2000);
+  }
+
+  /**
+   * An iNES header only gives the number of units. NES 2.0 adds four upper bits to that number, and if they are all set
+   * the first byte is instead read as EEEEEEMM, for a size of 2^E * (2M + 1) bytes.
+   *
+   * @param low       the size byte that both formats have
+   * @param high      the upper nybble of a NES 2.0 size
+   * @param unit      the number of bytes in a unit
+   */
+  getRomSize(low, high, unit) {
+    if (!this.isINES2()) {
+      return low * unit;
+    }
+    if (high === 0x0F) {
+      return 2 ** (low >> 2) * ((low & 0x03) * 2 + 1);
+    }
+    return ((high << 8) | low) * unit;
   }
 
   getMirrorMode() {
-    return (this.header.getUint8(6) & 0x01) ? Mirror.VERTICAL : Mirror.HORIZONTAL;
+    if (this.hasAlternativeNametableLayout()) {
+      return Mirror.FOUR_SCREEN;
+    }
+    return this.isVerticalMirroring() ? Mirror.VERTICAL : Mirror.HORIZONTAL;
+  }
+
+  isVerticalMirroring() {
+    return (this.header.getUint8(6) & 0x01) !== 0;
+  }
+
+  hasBattery() {
+    return (this.header.getUint8(6) & 0x02) !== 0;
   }
 
   hasTrainer() {
     return this.header.getUint8(6) & 0x04;
   }
 
+  isINES2() {
+    return (this.header.getUint8(7) & 0x0C) === 0x08;
+  }
+
   hasAlternativeNametableLayout() {
     return this.header.getUint8(6) & 0x08;
   }
 
-  isINES2() {
-    return this.header.getUint8(7) & 0x0C === 0x08;
+  /**
+   * NES 2.0 says which console a game is for in byte 12. iNES only has a bit in byte 9, which many PAL dumps leave
+   * clear, and which is not to be trusted if text has been written over the end of the header. Games for both kinds of
+   * console run as NTSC, and so do those for the Dendy, which is not emulated.
+   *
+   * @returns {boolean} true if the game is for a PAL console
+   */
+  isPAL() {
+    if (this.isINES2()) {
+      return (this.header.getUint8(12) & 0x03) === 1;
+    }
+    const clean = (this.header.getUint8(7) & 0x0C) === 0 && this.header.getUint32(12) === 0;
+    return clean && (this.header.getUint8(9) & 0x01) !== 0;
   }
 
+  /**
+   * Some old tools wrote text such as "DiskDude!" over bytes 7-15, which turns byte 7 into a false upper nybble of the
+   * mapper number. It is only used if the header is NES 2.0, or looks like a clean iNES header: bits 2 and 3 of byte 7
+   * clear and bytes 12-15 zero. NES 2.0 numbers go up to 4095, with the upper bits in byte 8.
+   */
   getMapperID() {
-    return ((this.header.getUint8(7) >> 4) << 4) | (this.header.getUint8(6) >> 4);
+    const lower = this.header.getUint8(6) >> 4;
+    const clean = (this.header.getUint8(7) & 0x0C) === 0 && this.header.getUint32(12) === 0;
+    if (this.isINES2()) {
+      return ((this.header.getUint8(8) & 0x0F) << 8) | (this.header.getUint8(7) & 0xF0) | lower;
+    }
+    return clean ? (this.header.getUint8(7) & 0xF0) | lower : lower;
   }
 
-  getProgramRamSize() {
-    return this.header.getUint8(8);
+  /**
+   * @returns {number} which variant of the mapper's boards this is, 0 if the header does not say
+   */
+  getSubmapperID() {
+    return this.isINES2() ? this.header.getUint8(8) >> 4 : 0;
+  }
+
+  /**
+   * @returns {number|undefined} bytes of PRG RAM, with and without a battery, if a NES 2.0 header tells
+   */
+  getProgramRamBytes() {
+    return this.ramBytes(10);
+  }
+
+  /**
+   * @returns {number|undefined} the same for CHR RAM
+   */
+  getCharacterRamBytes() {
+    return this.ramBytes(11);
+  }
+
+  /**
+   * Each half of the byte is the size of one chip, as a number of times 64 is doubled, and 0 where there is none.
+   */
+  ramBytes(index) {
+    const sizes = this.isINES2() ? this.header.getUint8(index) : 0;
+    const bytes = [sizes & 0x0F, sizes >> 4].reduce((total, shift) => total + (shift > 0 ? 64 << shift : 0), 0);
+    return bytes > 0 ? bytes : undefined;
   }
 }

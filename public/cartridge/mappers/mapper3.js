@@ -16,24 +16,14 @@ import { Mapper } from "./mapper.js";
  *
  */
 export class MapperThree extends Mapper {
-  id = 3;
   characterBank = 0;
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
   }
 
-  getId() {
-    return this.id;
-  }
-
   mapReadByCPU(address) {
-    if (this.programBanks === 1) {
-      return address & 0x3FFF;
-    }
-    if (this.programBanks === 2) {
-      return address & 0x7FFF;
-    }
+    return address & 0x7FFF;      // Not banked. A 16 KB ROM appears twice, as reads wrap at the end of the ROM
   }
 
   /**
@@ -46,10 +36,10 @@ export class MapperThree extends Mapper {
    * ++++-++++- Select 8 KB CHR ROM bank for PPU $0000-$1FFF
    *
    * CNROM only implements the lowest 2 bits, capping it at 32 KiB CHR. Other boards may implement 4 or more
-   * bits for larger CHR.
+   * bits for larger CHR. Bits beyond the size of the ROM are ignored.
    */
   mapWriteByCPU(address, data) {
-    this.characterBank = data & 0x03;
+    this.characterBank = data % (this.characterBanks || 1);    // A board with CHR RAM has no banks
   }
 
   mapReadByPPU(address) {

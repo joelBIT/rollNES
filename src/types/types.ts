@@ -51,9 +51,15 @@ export type PlayerNumber = 1 | 2;
 // The key code bound to each button of one player, e.g. { a: "KeyZ", up: "ArrowUp", ... }
 export type GameController = Record<ButtonId, string>;
 
+// The gamepad buttons (numbered as in the browser's standard layout) that press each button of one player.
+export type PadBindings = Record<ButtonId, number[]>;
+
+// The TV system to emulate. "Auto" goes by the ROM's header.
+export type RegionChoice = "Auto" | "NTSC" | "PAL";
+
 // The format the emulator worker expects for its configuration.
 export type Button = {
-    name: string,
+    button: string,
     value: string
 }
 

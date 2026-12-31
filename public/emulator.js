@@ -1,14 +1,185 @@
+import { Region } from "./region.js";
 import { Bus } from './bus/bus.js';
 import { ppu } from './ppu/ppu.js';
 import { cpu } from './cpu/cpu.js';
 import { Cartridge } from './cartridge/cartridge.js';
 import { Controller } from "./controller.js";
+import { gameKey, readSave, writeSave } from './saveStore.js';
 
 const bus = new Bus(cpu, ppu);
 const controller1 = new Controller();
 const controller2 = new Controller();
 const controllerConfiguration = [];
 let animationFrameID;
+let regionChoice = 'Auto';                // 'Auto' goes by the ROM's header, or a key of Region
+let loadedRom;                            // The last game that could be loaded, kept to restart it unless it crashes
+
+let frameDuration = 1000 / Region.NTSC.frameRate;    // Milliseconds per frame, set for each game
+const TIMING_SLACK = 2;                   // Milliseconds a screen refresh may come early and still get its frame
+let lastTime;
+let owed = 0;                             // Elapsed time that has not been emulated yet
+let refreshInterval = frameDuration;      // Running average of the milliseconds between screen refreshes
+
+const SAVE_INTERVAL = 1000;               // Milliseconds between checks for unsaved progress
+let battery = null;                       // {key, ram, excess} of the running game, if it keeps its progress
+let loadCount = 0;                        // Tells a load that another game was chosen while it waited
+
+setInterval(saveProgress, SAVE_INTERVAL);
+
+let saving = Promise.resolve();           // The latest save, so that they run one at a time and can be waited for
+
+function saveProgress() {
+  saving = saving.then(writeProgress);
+  return saving;
+}
+
+/**
+ * Stores the battery-backed RAM of the running game, if it has changed since it was last stored.
+ */
+async function writeProgress() {
+  if (!battery?.ram.changed) {
+    return;
+  }
+  const {key, ram, excess} = battery;
+  ram.changed = false;
+  const save = new Uint8Array(ram.data.length + excess.length);    // A copy, as the game keeps writing
+  save.set(ram.data);
+  save.set(excess, ram.data.length);
+  try {
+    await writeSave(key, save);
+  } catch (error) {
+    ram.changed = true;                         // Try again later
+    console.warn('Could not save the game', error);
+  }
+}
+
+/**
+ * Called once per screen refresh. Elapsed time, not the refresh rate, decides how many frames are emulated. A screen
+ * that refreshes about 60 times a second or more gets at most one per refresh, so every frame is shown (many games
+ * flicker sprites on alternate frames), and the frame of an occasional missed refresh is dropped rather than made up,
+ * which would make the game lurch forward. Only a screen that is slower on average may get two, of which the last is
+ * seen, so that the game does not run in slow motion. This gives full speed down to 30 refreshes per second.
+ *
+ * @param now   timestamp in milliseconds given by requestAnimationFrame
+ */
+function tick(now) {
+  const elapsed = now - (lastTime ?? now);
+  owed += elapsed;
+  lastTime = now;
+  // A long pause counts as two frames at most, so that it does not pass for a slow screen
+  refreshInterval += (Math.min(elapsed, 2 * frameDuration) - refreshInterval) * 0.05;
+  const maxFrames = refreshInterval > frameDuration + TIMING_SLACK ? 2 : 1;
+  for (let frames = 0; frames < maxFrames && owed >= frameDuration - TIMING_SLACK; frames++) {
+    try {
+      runFrame();
+    } catch (error) {
+      stopGame(error);
+      return;           // No further frames are requested
+    }
+    owed -= frameDuration;
+  }
+  owed = Math.min(owed, frameDuration);    // Forget older debt instead of fast-forwarding
+  animationFrameID = requestAnimationFrame(tick);
+}
+
+function runFrame() {
+  const writes = [];                  // The frame's writes to the APU, each with the CPU cycle it was made on
+  do {
+    const newWrites = bus.clock();
+    if (newWrites.length > 0) {
+      writes.push(...newWrites);
+    }
+  } while (!ppu.isFrameCompleted());
+  ppu.frameComplete = false;
+  // To the APU via the main thread, also when there are no writes
+  postMessage({writes, end: bus.cpuCycle, region: bus.cartridge.region.name});
+}
+
+/**
+ * Tells the player that the running game cannot go on. Another game can be loaded afterwards.
+ */
+function stopGame(error) {
+  console.error(error);
+  loadedRom = undefined;                              // A change of TV system does not bring it back
+  postMessage({event: 'stopped'});                    // The page takes its keys back
+  postMessage({address: 0x5000, data: 'reset'});      // Silences the notes the APU was last given
+  postMessage({event: 'error', message: `The game stopped because of an error: ${error.message ?? error}`});
+}
+
+/**
+ * Puts a new cartridge into the console and starts it, with the progress saved earlier, if any.
+ */
+async function loadGame(rom) {
+  let cartridge;
+  try {
+    cartridge = new Cartridge(rom);
+  } catch (e) {
+    // A worker has no alert(), so the page shows the message. Any game already running carries on.
+    postMessage({event: 'error', message: `Could not load the game: ${e.message ?? e}`});
+    return;
+  }
+  if (regionChoice !== 'Auto') {
+    cartridge.region = Region[regionChoice];
+  }
+  loadedRom = rom;
+  const load = ++loadCount;
+  cancelAnimationFrame(animationFrameID);
+  await saveProgress();                 // The game that was running
+  if (load !== loadCount) {
+    return;
+  }
+
+  let newBattery = null;
+  if (cartridge.hasBattery) {
+    const key = gameKey(rom);
+    try {
+      const saved = await readSave(key);
+      let excess = new Uint8Array(0);     // Of a save larger than the RAM, kept so that saving does not lose it
+      if (saved) {
+        const {data} = cartridge.programRAM;
+        // A save smaller than the RAM, from when the game was given less of it, is repeated in every bank
+        for (let offset = 0; offset < data.length; offset += saved.length) {
+          data.set(saved.subarray(0, data.length - offset), offset);
+        }
+        excess = saved.slice(data.length);
+        cartridge.loadTrainer();      // The save replaced it
+      }
+      newBattery = {key, ram: cartridge.programRAM, excess};
+    } catch (error) {
+      // Saving is left off, so that an earlier save is not overwritten with an empty one
+      console.warn('Could not read the saved game', error);
+    }
+  }
+  if (load !== loadCount) {
+    return;
+  }
+  battery = newBattery;
+
+  postMessage({address: 0x5000, data: 'reset'});      // Reset the APU
+  bus.insertCartridge(cartridge);
+
+  if (!bus.hasController()) {
+    bus.addController(controller1);
+    bus.addController(controller2);
+  }
+  bus.reset();
+  frameDuration = 1000 / cartridge.region.frameRate;
+  lastTime = undefined;       // Start timing afresh for the new game
+  owed = 0;
+  refreshInterval = frameDuration;
+  animationFrameID = requestAnimationFrame(tick);
+  postMessage({event: 'started'});      // The page gives the keys to the game from here on
+}
+
+/**
+ * Stops the game and closes the worker once its progress has been stored.
+ */
+async function shutDown() {
+  loadCount++;                          // A game still being loaded is not started
+  cancelAnimationFrame(animationFrameID);
+  await saveProgress();
+  self.close();
+}
 
 /**
  * This class is a worker thread handling the communication between the user interface and the NES. Conceptually, this
@@ -25,42 +196,35 @@ self.onmessage = function(message) {
       setControllerButtons();
       break;
     case 'readFile':
-      const rom = new Uint8Array(message.data.data);
-      cancelAnimationFrame(animationFrameID);
-      postMessage({address: 0x5000, data: 'reset'});      // Reset the APU
-      try {
-        bus.insertCartridge(new Cartridge(rom));
-      } catch (e) {
-        if (e === 'Not an iNES Rom') {
-          alert('Not an INES file');
+      loadGame(new Uint8Array(message.data.data));
+      break;
+    case 'region':
+      if (message.data.value !== regionChoice) {
+        regionChoice = message.data.value;
+        if (loadedRom) {
+          loadGame(loadedRom);
         }
-        return;
       }
-
-      if (!bus.hasController()) {
-        bus.addController(controller1);
-        bus.addController(controller2);
-      }
-      bus.reset();
-      postMessage({address: 0x5001, data: bus.collectAllSamples()});      // Send all DMC samples to the DMC in the APU
-
-      function tick() {
-        do {
-          let writes = bus.clock();
-          if (writes.length > 0) {          // Check if any writes to the APU has been performed
-            postMessage(writes.pop());      // If yes, post the address and data to the APU via main thread
-          }
-        } while (!ppu.isFrameCompleted());
-        ppu.frameComplete = false;
-        animationFrameID = requestAnimationFrame(tick);
-      }
-        requestAnimationFrame(tick);
+      break;
+    case 'shutdown':
+      shutDown();
+      break;
+    case 'save':
+      saveProgress();
       break;
     case 'keyup':
       keyUp(message.data.value);
       break;
     case 'keydown':
       keyDown(message.data.value);
+      break;
+    case 'gamepad':
+      controller1.setGamepadButtons(message.data.value[0]);
+      controller2.setGamepadButtons(message.data.value[1]);
+      break;
+    case 'releaseAll':
+      controller1.reset();
+      controller2.reset();
       break;
     default:
       break;
@@ -76,7 +240,7 @@ function setControllerButtons() {
 }
 
 function setButton(button) {
-  switch (button.name) {
+  switch (button.button) {
     case 'A':
       controller1.setA(button.value);
       break;

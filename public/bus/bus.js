@@ -1,7 +1,11 @@
+import { Region } from "../region.js";
 import { ppu } from '../ppu/ppu.js';
 import { cpu } from '../cpu/cpu.js';
 import { DMA } from './dma.js';
 import { SystemClock } from "./systemClock.js";
+import { FrameCounter } from "../apu/frameCounter.js";
+import { ApuStatus } from "../apu/apuStatus.js";
+import { ApuEvent } from "../apu/events.js";
 
 /**
  * A bus is used for communication between NES components such as CPU, Memory, and PPU (i.e., the communication that
@@ -12,9 +16,17 @@ export class Bus {
   controllerState = new Uint8Array(2);        // Internal cache of controller state
   CONTROLLER_1 = 0;
   CONTROLLER_2 = 1;
-  writes = [];                                // Contain writes made by the CPU to the APU
+  strobe = false;                             // Bit 0 of the last $4016 write
+  writes = [];                                // For the audio thread: writes by the CPU to the APU, and ApuEvents
+  cpuCycle = 0;                               // CPU cycles since reset, the timestamp of those writes
   dma = new DMA();
   systemClock = new SystemClock();
+  frameCounter = new FrameCounter();
+  apuStatus = new ApuStatus(address => this.cartridge.readByCPU(address) ?? this.openBus);
+  activeChannels = 0;                         // As last sent to the audio thread
+  cartridgeChannels = 0;                      // The same for the cartridge's sound channels
+  stallCycles = 0;                            // CPU cycles left to wait for the DMC to read a sample byte
+  openBus = 0;                                // The last value on the CPU's data bus, read where nothing drives it
 
   // NES components
   cpu;
@@ -32,6 +44,10 @@ export class Bus {
   insertCartridge(cartridge) {
     this.cartridge = cartridge;
     this.ppu.connectCartridge(cartridge);
+    this.ppu.setRegion(cartridge.region);
+    this.systemClock.setRegion(cartridge.region);
+    this.frameCounter.setRegion(cartridge.region);
+    this.apuStatus.setRegion(cartridge.region);
   }
 
   addController(controller) {
@@ -43,22 +59,47 @@ export class Bus {
   }
 
   clock() {
-    this.writes = [];
+    if (this.writes.length > 0) {      // A new array only when the last one was used, this runs for every dot
+      this.writes = [];
+    }
     
     ppu.clock();
 
+    // The PPU is capable of emitting an interrupt to indicate the vertical blanking period has been entered. If it has, the irq is sent to the CPU.
     if (this.ppu.isNMI()) {
       this.ppu.clearNMI();
       cpu.invokeNMI();
     }
 
-    if (this.cartridge.irqState()) {
-      this.cartridge.clearIRQ();
-      cpu.irq();
+    if (this.ppu.nmiCancelled) {
+      this.ppu.nmiCancelled = false;
+      cpu.cancelNMI();
+    }
+
+    // Some mappers count CPU cycles to time their IRQ. The mapper divides these ticks by 3, also during DMA. On NTSC
+    // there is one for each dot. PAL has 3.2 dots to a CPU cycle, so there all three are given along with the CPU.
+    const mapper = this.cartridge.getMapper();
+    const tickEachDot = this.systemClock.region === Region.NTSC;
+    if (tickEachDot && mapper.hasCycleCounter()) {
+      mapper.tickCycleCounter();
     }
 
     if (this.systemClock.isTimeToClockCPU()) {
-      if (this.dma.isTransfer()) {
+      if (!tickEachDot && mapper.hasCycleCounter()) {
+        for (let i = 0; i < 3; i++) {
+          mapper.tickCycleCounter();
+        }
+      }
+      this.frameCounter.clock();      // Keeps running while DMA halts the CPU
+      this.apuStatus.clock(this.frameCounter.halfFrame);
+      this.reportToAudio();
+      if (this.apuStatus.fetched) {
+        // Usually 4 cycles. During OAM DMA it costs 2, which also keeps that DMA's reads and writes on their cycles.
+        this.stallCycles = this.dma.isTransfer() ? 2 : 4;
+      }
+      if (this.stallCycles > 0) {
+        this.stallCycles--;
+      } else if (this.dma.isTransfer()) {
         if (this.dma.isDummy()) {
           if (this.systemClock.isTimeToAllowDMA()) {
             this.dma.setDummy(false);
@@ -75,8 +116,17 @@ export class Bus {
           }
         }
       } else {
+        // The mapper, frame counter and DMC hold the IRQ line until acknowledged. The CPU polls it during each instruction.
+        cpu.setIRQLine(this.cartridge.irqState() || this.frameCounter.irq || this.apuStatus.irq);
         cpu.clock();
       }
+    }
+
+    if (this.systemClock.isTimeToClockCPU()) {
+      for (const write of this.writes) {
+        write.cycle = this.cpuCycle;
+      }
+      this.cpuCycle++;
     }
 
     this.systemClock.increment();
@@ -87,65 +137,101 @@ export class Bus {
    *  The RAM is addressed within an 8-kilobyte range. Every 2 kilobyte is mirrored. The CPU invokes this read(..) method.
    */
   read(address) {
-    if (address >= 0x0000 && address <= 0x1FFF) {
-      return this.internalRAM[address & 0x07FF];
-    } else if (address >= 0x2000 && address <= 0x3FFF) {
-      return this.ppu.readRegister(address & 0x0007);          // PPU Address range, mirrored every 8
-    } else if (address === 0x4015) {
-      return 0x00;
-    } else if (address === 0x4016) {
-      const data = (this.controllerState[this.CONTROLLER_1] & 0x80) >> 7;
-      this.controllerState[this.CONTROLLER_1] <<= 1;      // Read out the MSB of the controller status word
-      return data;
-    } else if (address === 0x4017) {
-      const data = (this.controllerState[this.CONTROLLER_2] & 0x80) >> 7;
-      this.controllerState[this.CONTROLLER_2] <<= 1;      // Read out the MSB of the controller status word
-      return data;
-    } else if (address >= 0x6000) {
-      return this.cartridge.readByCPU(address);
+    if (address === 0x4015) {
+      // Inside the CPU, so the data bus is neither driving bit 5 nor changed by the read
+      return this.apuStatus.readStatus() | this.frameCounter.readStatus() | (this.openBus & 0x20);
     }
+
+    let data;       // Stays undefined where nothing answers
+    if (address >= 0x0000 && address <= 0x1FFF) {
+      data = this.internalRAM[address & 0x07FF];
+    } else if (address >= 0x2000 && address <= 0x3FFF) {
+      data = this.ppu.readRegister(address & 0x0007);          // PPU Address range, mirrored every 8
+    } else if (address === 0x4016) {
+      data = this.readController(this.CONTROLLER_1);
+    } else if (address === 0x4017) {
+      data = this.readController(this.CONTROLLER_2);
+    } else if (address >= 0x4020) {
+      data = this.cartridge.readByCPU(address);
+    }
+    this.openBus = data ?? this.openBus;
+    return this.openBus;
+  }
+
+  /**
+   * Reads out the MSB of the controller status word. Ones are shifted in, so reads after the eighth return 1. While the
+   * strobe is high the controller keeps reloading the word, so every read returns the A button as it is now. A
+   * controller only drives the low bits, the top three keep what was on the bus.
+   */
+  readController(port) {
+    if (this.strobe) {
+      this.latchController(port);
+    }
+    const bit = (this.controllerState[port] & 0x80) >> 7;
+    this.controllerState[port] = (this.controllerState[port] << 1) | 1;
+    return (this.openBus & 0xE0) | bit;
+  }
+
+  latchController(port) {
+    this.controllerState[port] = this.controllers[port].getActiveButton();
   }
 
   /**
    *  The RAM is addressed within an 8-kilobyte range even though there are only 2 kilobytes available. Every 2 kilobyte
    *  is mirrored. The CPU invokes this write(..) method.
+   *
+   *  followsWrite is true for a write made on the cycle right after another write to the same address.
    */
-  write(address, data) {
+  write(address, data, followsWrite = false) {
+    this.openBus = data;
     if (address >= 0x0000 && address <= 0x1FFF) {
       this.internalRAM[address & 0x07FF] = data;
     } else if (address >= 0x2000 && address <= 0x3FFF) {    // PPU Address range. The PPU only has 8 primary registers and these are repeated throughout this range.
       this.ppu.writeRegister(address & 0x0007, data);          // bitwise AND operation to mask the bottom 3 bits, which is the equivalent of addr % 8.
     } else if ((address >= 0x4000 && address <= 0x4013) || address === 0x4015) {
-      this.writes.push({address: address, data: data});     // Postpone write to the APU
+      this.apuStatus.write(address, data);
+      if (address !== 0x4015) {     // Turning channels on and off only concerns ApuStatus, which reports what it did
+        this.writes.push({address: address, data: data});     // Postpone write to the APU
+      }
     } else if (address === 0x4014) {
       this.dma.enableTransfer(data);
     } else if (address === 0x4016) {
-      if (this.controllers[this.CONTROLLER_1].getActiveButton()) {
-        this.controllerState[this.CONTROLLER_1] = this.controllers[this.CONTROLLER_1].getActiveButton();
+      const strobe = (data & 0x01) !== 0;
+      if (strobe || this.strobe) {      // The buttons held as the strobe goes low are the ones that get read out
+        this.latchController(this.CONTROLLER_1);
+        this.latchController(this.CONTROLLER_2);
       }
-      if (this.controllers[this.CONTROLLER_2].getActiveButton()) {
-        this.controllerState[this.CONTROLLER_2] = this.controllers[this.CONTROLLER_2].getActiveButton();
-      }
+      this.strobe = strobe;
     } else if (address === 0x4017) {
-      
-    } else if (address >= 0x6000) {
-      this.cartridge.writeByCPU(address, data);
+      this.frameCounter.write(data, this.systemClock.isTimeToReadBus());
+    } else if (address >= 0x4020) {     // Cartridge space, some mappers have registers low in it
+      this.cartridge.writeByCPU(address, data, followsWrite);
+      const soundWrite = this.cartridge.getMapper().soundWrite(address, data);
+      if (soundWrite) {
+        this.writes.push(soundWrite);     // For the channels in the audio thread
+      }
     }
   }
 
   /**
-   *  Collect all DMC samples from memory locations $C000 - $FFFF at the startup of a game.
+   *  Tells the audio thread what the frame counter, ApuStatus and the cartridge did on this CPU cycle.
    */
-  collectAllSamples() {
-    const samples = [];
-    const sampleAddress = new Uint16Array(1);
-    sampleAddress[0] = 0xC000;
-    while (sampleAddress[0] < 0xFFFF) {
-      samples.push(this.read(sampleAddress[0]));
-      sampleAddress[0]++;
+  reportToAudio() {
+    if (this.frameCounter.quarterFrame) {
+      this.writes.push({address: ApuEvent.FRAME, data: this.frameCounter.halfFrame});
     }
-
-    return samples;
+    if (this.apuStatus.activeChannels !== this.activeChannels) {
+      this.activeChannels = this.apuStatus.activeChannels;
+      this.writes.push({address: ApuEvent.CHANNELS, data: this.activeChannels});
+    }
+    if (this.apuStatus.startedSample >= 0) {
+      this.writes.push({address: ApuEvent.DMC_SAMPLE, data: this.apuStatus.startedSample});
+    }
+    const {soundChannels} = this.cartridge.getMapper();
+    if (soundChannels !== this.cartridgeChannels) {
+      this.cartridgeChannels = soundChannels;
+      this.writes.push({address: ApuEvent.CARTRIDGE_CHANNELS, data: soundChannels});
+    }
   }
 
   reset() {
@@ -153,6 +239,15 @@ export class Bus {
     this.cpu.reset();
     this.ppu.reset();
     this.dma.reset();
+    this.frameCounter.reset();
+    this.apuStatus.reset();
+    this.activeChannels = 0;
+    this.cartridgeChannels = 0;
+    this.stallCycles = 0;
+    this.openBus = 0;
+    this.strobe = false;
+    this.controllerState.fill(0);     // Otherwise what the last game had not read out is left for the next one
+    this.cpuCycle = 0;
     for (let i = 0; i < this.controllers.length; i++) {
       this.controllers[i].reset();
     }

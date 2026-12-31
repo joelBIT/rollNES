@@ -2,42 +2,23 @@ import { Mirror } from "../../mirror.js";
 import { Mapper } from "./mapper.js";
 
 /**
- *  MMC3 has only 6-bit bank registers, hence a 512 KiB PRG-ROM limit.
+ *  The MMC3 has 6-bit PRG bank registers, hence a 512 KiB PRG-ROM limit. All eight bits are kept here: a ROM within the
+ *  limit wraps around by its size, which ignores the top bits, and larger ones (and the boards of Mapper 74) need them.
  */
 class BankRegister {
   register = new Uint32Array(8);
-  programBanksMask = 0x1F;
 
   getRegisterData(register) {
     return this.register[register];
   }
 
   /**
-   * Decide mask for converting 16kb program banks into 8kb banks for bank swapping.
-   *
-   * @param programBanks are in sizes of 16kb
-   */
-  setNumberOfProgramBanks(programBanks) {
-    if (programBanks <= 8) {
-      this.programBanksMask = 0xF;    // 16 (0 - 15) 8kb banks
-    } else if (programBanks === 16) {
-      this.programBanksMask = 0x1F;   // 32 (0 - 31) 8kb banks
-    } else if (programBanks === 32) {
-      this.programBanksMask = 0x3F;   // 64 (0 - 63) 8kb banks
-    }
-  }
-
-  /**
-   * R6 and R7 will ignore the top two bits, as the MMC3 has only 6 PRG ROM address lines. The programBanksMask is used
-   * to convert the data parameter into a value that is within the valid range of 8kb banks used for the current game.
    * R0 and R1 ignore the bottom bit, as the value written still counts banks in 1KB units but odd numbered banks
    * cannot be selected.
    */
   setData(register, data) {
-    if (register === 6 || register === 7) {
-      this.register[register] = data & this.programBanksMask;
-    } else if (register === 0 || register === 1) {
-      this.register[register] = data & 0xFE;
+    if (register === 0 || register === 1) {
+      this.register[register] = data & 0xFE;      // 2 KB banks start on an even 1 KB bank
     } else {
       this.register[register] = data;
     }
@@ -52,7 +33,6 @@ class BankRegister {
    * 6 and 7 corresponds to 8kb.
    */
   reset() {
-    this.programBanksMask = 0x1F;
     this.register[0] = 0;   // 2kb character bank
     this.register[1] = 2;   // 2kb character bank, value is 2 because register 0 corresponds to a 2kb bank
     this.register[2] = 4;   // 1kb character bank, value is 4 because register 1 corresponds to a 2kb bank
@@ -93,7 +73,6 @@ class BankRegister {
  *
  */
 export class MapperFour extends Mapper {
-  id = 4;
   mirrorMode = Mirror.HARDWARE;
 
   programBankMode = false;
@@ -104,18 +83,17 @@ export class MapperFour extends Mapper {
   characterBank = new Uint32Array(8);
   programBank = new Uint8Array(4);
 
+  programRamEnabled = true;       // On and writable at power on, as some games never write to $A001
+  programRamProtected = false;
+  isMMC6 = false;                 // The MMC6 shares the mapper number, but uses $A001 differently
+
   irqActive = false;
   irqEnabled = false;
-  irqReload = false;
   irqCounter = new Uint16Array(1);
   irqLatch = new Uint16Array(1);
 
   constructor(programBanks, characterBanks) {
     super(programBanks, characterBanks);
-  }
-
-  getId() {
-    return this.id;
   }
 
   mapReadByCPU(address) {
@@ -134,6 +112,21 @@ export class MapperFour extends Mapper {
     if (address >= 0xE000 && address <= 0xFFFF) {
       return this.programBank[3] * this.EIGHT_KILOBYTES_BANK + (address & 0x1FFF);
     }
+  }
+
+  mapProgramRAM(address) {
+    if (address >= 0x8000 || !this.programRamEnabled) {
+      return -1;
+    }
+    return address & 0x1FFF;
+  }
+
+  handlesProgramRAM() {
+    return !this.programRamEnabled;     // Disabled RAM leaves $6000-$7FFF open
+  }
+
+  isProgramRAMWritable() {
+    return !this.programRamProtected;
   }
 
   /**
@@ -171,8 +164,15 @@ export class MapperFour extends Mapper {
     if (address >= 0x8000 && address <= 0x9FFF) {
       if (isEven) {
         this.targetBankRegister = data & 0x07;
-        this.programBankMode = (data & 0x40) > 0;
-        this.characterInversion = (data & 0x80) > 0;
+        if (data & 0x20) {
+          // Enables the RAM of an MMC6, which its games have to do, and does nothing on an MMC3
+          this.isMMC6 = true;
+          this.programRamEnabled = true;
+          this.programRamProtected = false;
+        }
+        this.programBankMode = data & 0x40;
+        this.characterInversion = data & 0x80;
+        this.updateProgramBanks();      // A change of PRG mode takes effect at once
 
         /**
          * Bank data ($8001-$9FFF, odd)
@@ -196,19 +196,31 @@ export class MapperFour extends Mapper {
         } else {
           this.mirrorMode = Mirror.VERTICAL;
         }
+        /**
+         * PRG RAM protect ($A001-$BFFF, odd)
+         * 7  bit  0
+         * ---- ----
+         * RWxx xxxx
+         * ||
+         * |+-------- Write protection (0: allow writes; 1: deny writes)
+         * +--------- PRG RAM chip enable (0: disable; 1: enable)
+         */
+      } else if (!this.isMMC6) {
+        this.programRamEnabled = (data & 0x80) !== 0;
+        this.programRamProtected = (data & 0x40) !== 0;
       }
     }
 
     /**
      * This latch specifies the IRQ counter reload value. When the IRQ counter is zero (or a reload is requested
-     * through $C001), this value will be copied to the IRQ counter at the NEXT rising edge of the PPU address,
-     * presumably at PPU cycle 260 of the current scanline.
+     * through $C001), this value will be copied to the IRQ counter at the NEXT rising edge of the PPU's A12 line,
+     * see PPU.trackA12(). Which dot of a scanline that is depends on the pattern tables in use.
      */
     if (address >= 0xC000 && address <= 0xDFFF) {
       if (isEven) {
         this.irqLatch[0] = data;
       } else {
-        this.irqReload = true;
+        this.irqCounter[0] = 0x0000;    // Writing any value to this register clears the MMC3 IRQ counter immediately
       }
     }
 
@@ -223,51 +235,55 @@ export class MapperFour extends Mapper {
   }
 
   mapReadByPPU(address) {
+    address = this.characterInversion ? address ^ 0x1000 : address;   // Switches character banks depending on character inversion
     if (address <= 0x03FF) {
-      return this.characterBank[0] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[0] + (address & 0x03FF);
     }
 
     if (address <= 0x07FF) {
-      return this.characterBank[1] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[1] + (address & 0x03FF);
     }
 
     if (address <= 0x0BFF) {
-      return this.characterBank[2] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[2] + (address & 0x03FF);
     }
 
     if (address <= 0x0FFF) {
-      return this.characterBank[3] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[3] + (address & 0x03FF);
     }
 
     if (address <= 0x13FF) {
-      return this.characterBank[4] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[4] + (address & 0x03FF);
     }
 
     if (address <= 0x17FF) {
-      return this.characterBank[5] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[5] + (address & 0x03FF);
     }
 
     if (address <= 0x1BFF) {
-      return this.characterBank[6] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[6] + (address & 0x03FF);
     }
 
     if (address <= 0x1FFF) {
-      return this.characterBank[7] * this.ONE_KILOBYTE_BANK + (address & 0x03FF);
+      return this.characterBank[7] + (address & 0x03FF);
     }
+  }
+
+  mapCharacterRAM(address) {
+    return this.mapReadByPPU(address);      // CHR RAM is banked the same way as CHR ROM
   }
 
   irqState() {
     return this.irqActive;
   }
 
-  irqClear() {
-    this.irqActive = false;
+  watchesA12() {
+    return true;
   }
 
-  scanLine() {
-    if (this.irqCounter[0] <= 0 || this.irqReload) {
+  a12Rise() {
+    if (this.irqCounter[0] === 0) {
       this.irqCounter[0] = this.irqLatch[0];
-      this.irqReload = false;
     } else {
       this.irqCounter[0]--;
     }
@@ -293,25 +309,14 @@ export class MapperFour extends Mapper {
    * 2KB banks may only select even numbered CHR banks. (The lowest bit is ignored.)
    */
   updateCharacterBanks() {
-      if (this.characterInversion) {
-          this.characterBank[0] = this.bankRegister.getRegisterData(2);
-          this.characterBank[1] = this.bankRegister.getRegisterData(3);
-          this.characterBank[2] = this.bankRegister.getRegisterData(4);
-          this.characterBank[3] = this.bankRegister.getRegisterData(5);
-          this.characterBank[4] = (this.bankRegister.getRegisterData(0) & 0xFE);
-          this.characterBank[5] = (this.bankRegister.getRegisterData(0) | 1);
-          this.characterBank[6] = (this.bankRegister.getRegisterData(1) & 0xFE);
-          this.characterBank[7] = (this.bankRegister.getRegisterData(1) | 1);
-      } else {
-          this.characterBank[0] = (this.bankRegister.getRegisterData(0) & 0xFE);
-          this.characterBank[1] = (this.bankRegister.getRegisterData(0) | 1);
-          this.characterBank[2] = (this.bankRegister.getRegisterData(1) & 0xFE);
-          this.characterBank[3] = (this.bankRegister.getRegisterData(1) | 1);
-          this.characterBank[4] = this.bankRegister.getRegisterData(2);
-          this.characterBank[5] = this.bankRegister.getRegisterData(3);
-          this.characterBank[6] = this.bankRegister.getRegisterData(4);
-          this.characterBank[7] = this.bankRegister.getRegisterData(5);
-      }
+      this.characterBank[0] = this.bankRegister.getRegisterData(0) * this.ONE_KILOBYTE_BANK;
+      this.characterBank[1] = this.bankRegister.getRegisterData(0) * this.ONE_KILOBYTE_BANK + this.ONE_KILOBYTE_BANK;
+      this.characterBank[2] = this.bankRegister.getRegisterData(1) * this.ONE_KILOBYTE_BANK;
+      this.characterBank[3] = this.bankRegister.getRegisterData(1) * this.ONE_KILOBYTE_BANK + this.ONE_KILOBYTE_BANK;
+      this.characterBank[4] = this.bankRegister.getRegisterData(2) * this.ONE_KILOBYTE_BANK;
+      this.characterBank[5] = this.bankRegister.getRegisterData(3) * this.ONE_KILOBYTE_BANK;
+      this.characterBank[6] = this.bankRegister.getRegisterData(4) * this.ONE_KILOBYTE_BANK;
+      this.characterBank[7] = this.bankRegister.getRegisterData(5) * this.ONE_KILOBYTE_BANK;
   }
 
   /**
@@ -348,21 +353,21 @@ export class MapperFour extends Mapper {
   }
 
   reset() {
+    this.programRamEnabled = true;
+    this.programRamProtected = false;
+    this.isMMC6 = false;
     this.targetBankRegister = 0x00;
     this.programBankMode = false;
     this.characterInversion = false;
     this.mirrorMode = Mirror.HARDWARE;
 
-    this.programBank[2] = (this.programBanks * 2 - 2);
     this.programBank[3] = (this.programBanks * 2 - 1);    // Fixed to the last bank, never changes
     this.bankRegister.reset();
-    this.bankRegister.setNumberOfProgramBanks(this.programBanks);
     this.updateProgramBanks();
     this.updateCharacterBanks();
 
     this.irqActive = false;
     this.irqEnabled = false;
-    this.irqReload = false;
     this.irqCounter[0] = 0x0000;
     this.irqLatch[0] = 0x0000;
   }

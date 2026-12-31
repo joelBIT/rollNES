@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { useControllers } from "../../hooks/useControllers";
 import type { ButtonId, GameController, PlayerNumber } from "../../types/types";
-import { BUTTON_LABELS } from "../../config/gamepads";
+import { BUTTON_LABELS, describePadButtons } from "../../config/gamepads";
+
+import { watchGamepads } from "../../lib/gamepadInput";
 
 import "./GamePad.css";
 
@@ -12,10 +14,11 @@ import "./GamePad.css";
 export function GamePad({player}: {player: PlayerNumber}): ReactElement {
     const [activeButton, setActiveButton] = useState<ButtonId | null>(null);        // Which button is being edited
     const [selectedValue, setSelectedValue] = useState<string>('');
+    const [selectedPad, setSelectedPad] = useState<number | null>(null);        // Gamepad button pressed while editing
     const titleId = useId();
     const openerRef = useRef<HTMLElement | null>(null);     // The gamepad button that opened the popup, so focus can go back to it
     const dialogRef = useRef<HTMLDialogElement>(null);
-    const { player1, player2, updateBinding, findBindingConflict } = useControllers();
+    const { player1, player2, padBindings, updateBinding, updatePadBinding, findBindingConflict } = useControllers();
     const controller: GameController = player === 1 ? player1 : player2;            // Always the current configuration, never a stale copy
     const conflict = activeButton && selectedValue ? findBindingConflict(player, activeButton, selectedValue) : null;
 
@@ -26,10 +29,32 @@ export function GamePad({player}: {player: PlayerNumber}): ReactElement {
         }
     }, [activeButton]);
 
+    useEffect(() => {       // While the popup is open, a button newly pressed on any gamepad is picked
+        if (!activeButton) {
+            return;
+        }
+
+        const held = new Map<number, number[]>();       // By gamepad. Buttons already down when it opened don't count
+
+        return watchGamepads(pads => {
+            for (const pad of pads) {
+                const down = pad.buttons.flatMap((button, index) => button.pressed ? [index] : []);
+                const before = held.get(pad.index);
+                const pressed = before && down.find(index => !before.includes(index));
+                held.set(pad.index, down);
+
+                if (pressed !== undefined) {
+                    setSelectedPad(pressed);
+                }
+            }
+        });
+    }, [activeButton]);
+
     function openPopup(button: ButtonId, event: React.MouseEvent<HTMLElement>): void {
         event.preventDefault();
         openerRef.current = event.currentTarget;
         setSelectedValue(controller[button]);
+        setSelectedPad(null);
         setActiveButton(button);
     }
 
@@ -44,6 +69,9 @@ export function GamePad({player}: {player: PlayerNumber}): ReactElement {
     function saveBinding(): void {
         if (activeButton && selectedValue && !conflict) {
             updateBinding(player, activeButton, selectedValue);
+            if (selectedPad !== null) {
+                updatePadBinding(player, activeButton, selectedPad);
+            }
             closePopup();
         }
     }
@@ -116,6 +144,11 @@ export function GamePad({player}: {player: PlayerNumber}): ReactElement {
                         <p className="popup-title" id={titleId}>Bind {BUTTON_LABELS[activeButton]} (Player {player})</p>
                         <p className="popup-hint">Press the key you want to use. Tab and Escape can't be bound.</p>
                         <input type="text" value={selectedValue} name={activeButton} onKeyDown={setKeyCode} readOnly autoComplete="off" />
+
+                        <p className="popup-hint">
+                            Gamepad: {describePadButtons(selectedPad === null ? padBindings[player][activeButton] : [selectedPad])}.
+                            Press a gamepad button to change it.
+                        </p>
 
                         {conflict && (
                             <p className="popup-warning" role="alert">

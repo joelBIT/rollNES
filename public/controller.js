@@ -4,7 +4,10 @@
  *
  */
 export class Controller {
-  activeButton = 0x00;
+  activeButton = 0x00;      // The buttons that are held down on the keyboard
+  gamepadButtons = 0x00;    // The same on a gamepad, kept apart so that letting go of one does not release the other
+  lastVertical = 0x00;      // The one of up and down that was pressed last
+  lastHorizontal = 0x00;    // The one of left and right that was pressed last
   a;
   b;
   start;
@@ -48,6 +51,7 @@ export class Controller {
 
   pressUp() {
     this.activeButton |= 0x08;
+    this.lastVertical = 0x08;
   }
 
   releaseUp() {
@@ -56,6 +60,7 @@ export class Controller {
 
   pressDown() {
     this.activeButton |= 0x04;
+    this.lastVertical = 0x04;
   }
 
   releaseDown() {
@@ -64,6 +69,7 @@ export class Controller {
 
   pressRight() {
     this.activeButton |= 0x01;
+    this.lastHorizontal = 0x01;
   }
 
   releaseRight() {
@@ -72,18 +78,43 @@ export class Controller {
 
   pressLeft() {
     this.activeButton |= 0x02;
+    this.lastHorizontal = 0x02;
   }
 
   releaseLeft() {
     this.activeButton &= (~(1 << 1)) & 0xff;
   }
 
+  /**
+   * @param buttons     all that are now held on the gamepad, with the bits of activeButton
+   */
+  setGamepadButtons(buttons) {
+    const pressed = buttons & ~this.gamepadButtons;
+    this.lastVertical = pressed & 0x08 || pressed & 0x04 || this.lastVertical;
+    this.lastHorizontal = pressed & 0x02 || pressed & 0x01 || this.lastHorizontal;
+    this.gamepadButtons = buttons;
+  }
+
+  /**
+   * The D-pad of a real controller cannot be pushed in two opposite directions at once, and some games misbehave if it
+   * is. When both are held, only the one pressed last counts.
+   *
+   * @returns {number}    the buttons as the console sees them
+   */
   getActiveButton() {
-    return this.activeButton;
+    let buttons = this.activeButton | this.gamepadButtons;
+    if ((buttons & 0x0C) === 0x0C) {
+      buttons &= ~(0x0C ^ this.lastVertical);
+    }
+    if ((buttons & 0x03) === 0x03) {
+      buttons &= ~(0x03 ^ this.lastHorizontal);
+    }
+    return buttons;
   }
 
   reset() {
     this.activeButton = 0x00;
+    this.gamepadButtons = 0x00;
   }
 
   getA() {

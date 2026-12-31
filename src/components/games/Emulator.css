@@ -26,6 +26,25 @@
             font-size: 1.2rem;
         }
 
+        & .reload-emulator__region {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'brandon-grotesque', sans-serif;
+            font-size: 1.1rem;
+
+            & select {
+                font: inherit;
+                color: black;
+                background: white;
+            }
+        }
+
+        & .reload-emulator__hint {
+            font-family: 'brandon-grotesque', sans-serif;
+            font-size: 0.9rem;
+        }
+
         & #player1-controller {
             display: flex;
             flex-direction: column;

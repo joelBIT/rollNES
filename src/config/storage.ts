@@ -1,4 +1,4 @@
-import type { Game } from "../types/types";
+import type { Game, RegionChoice } from "../types/types";
 
 /**
  * Everything the app keeps in localStorage. Add a key here (name -> stored type) and the helpers below are typed for it.
@@ -6,12 +6,16 @@ import type { Game } from "../types/types";
 interface StorageSchema {
     favourites: number[];                   // Ids of the favourite games
     controllers: StoredControllers;         // Key bindings per controller
+    gamepads: StoredControllers;            // Gamepad button bindings per player
+    region: RegionChoice;                   // TV system chosen for the emulator
 }
 
 /** The real keys in the browser. These strings must never change, or existing users lose their data. */
 const KEYS: Record<keyof StorageSchema, string> = {
     favourites: "favouriteGames",
     controllers: "controllers",
+    gamepads: "gamepads",
+    region: "region",
 };
 
 /** What is stored for the controllers. The buttons are checked in gamepads.ts, which knows the valid button ids. */
@@ -28,6 +32,8 @@ function isStoredControllers(value: unknown): value is StoredControllers {
 const PARSERS: { [K in keyof StorageSchema]: (raw: unknown) => StorageSchema[K] | null } = {
     favourites: parseFavouriteIds,
     controllers: (raw) => isStoredControllers(raw) ? raw : null,
+    gamepads: (raw) => isStoredControllers(raw) ? raw : null,
+    region: (raw) => raw === "Auto" || raw === "NTSC" || raw === "PAL" ? raw : null,
 };
 
 /** Reads ids, also from the old format where whole games were stored. Duplicates are removed. */
