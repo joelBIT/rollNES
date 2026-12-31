@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { RequestError } from "./errors";
 import type { AuthenticationRequest, CreateReview, Game, RegisterRequest, RegistrationResult, RetroUser, Review } from "./types/types";
-import type { TablesInsert } from "./types/database.types";
+import type { Tables, TablesInsert } from "./types/database.types";
 
 const GAMES_TABLE = "games";
 const NEWSLETTER_TABLE = "newsletter";
@@ -11,10 +11,11 @@ const CONTACT_MESSAGES_TABLE = "contact_messages";
 
 const REVIEW_COLUMNS = "id, game_id, reviewer_name, date, heading, rating, review, reviewer_id";
 
-const GAME_WITH_REVIEWS = `
-    id, title, publisher, developer, category, players, cover, release_date, description,
-    reviews ( ${REVIEW_COLUMNS} )
-`;
+const GAME_COLUMNS = "id, title, publisher, developer, category, players, cover, release_date, description";
+
+const PAGE_SIZE = 1000;         // The most rows Supabase returns for one request
+
+type CatalogGame = Pick<Tables<{ schema: "catalog" }, "games">, "id" | "title" | "publisher" | "developer" | "category" | "players" | "cover" | "release_date" | "description">;
 
 /**
  * Log the error and throw a new one with a message that is safe to show to the user.
@@ -31,6 +32,59 @@ function toRetroUser(user: User): RetroUser {
         email: user.email ?? "",
         first_name: user.user_metadata?.first_name ?? "",
         last_name: user.user_metadata?.last_name ?? ""
+    };
+}
+
+
+
+
+/**
+ * The games live in the "catalog" schema, which is shared with the 8-bit Catalog app.
+ */
+function selectPlayableGames() {
+    return supabase.schema("catalog").from(GAMES_TABLE).select(GAME_COLUMNS).eq("rom", true);
+}
+
+/**
+ * The reviews are in the "public" schema and a query can't join across schemas, so they are fetched separately and added here.
+ */
+async function addReviews(games: CatalogGame[]): Promise<Game[]> {
+    if (games.length === 0) {
+        return [];
+    }
+
+    const ids = games.map(game => game.id);
+    const reviews = new Map<number, Review[]>();
+
+    for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await supabase.from(REVIEW_TABLE).select(REVIEW_COLUMNS).in("game_id", ids).order("id").range(from, from + PAGE_SIZE - 1);
+        throwIfError(error, "Failed to fetch reviews");
+
+        for (const review of data ?? []) {
+            const gameId = Number(review.game_id);        // Never null here, as the query filters on it
+            reviews.set(gameId, [...(reviews.get(gameId) ?? []), review]);
+        }
+
+        if ((data?.length ?? 0) < PAGE_SIZE) {
+            break;
+        }
+    }
+
+    return games.map(game => ({ ...toGameDetails(game), reviews: reviews.get(game.id) ?? [] }));
+}
+
+/** The catalog allows empty columns, the app doesn't. */
+function toGameDetails(game: CatalogGame): Omit<Game, "reviews"> {
+    return {
+        id: game.id,
+        title: game.title ?? "",
+        publisher: game.publisher ?? "",
+        developer: game.developer ?? "",
+        category: game.category ?? "",
+        players: game.players ?? 1,
+        cover: game.cover ?? "",
+        release_date: game.release_date ?? "",
+        description: game.description
     };
 }
 
@@ -87,20 +141,20 @@ export async function logoutRequest(): Promise<void> {
  * Send a GET request and retrieve all playable games. Throws if the request fails.
  */
 export async function getAllGamesRequest(): Promise<Game[]> {
-    const { data, error } = await supabase.from(GAMES_TABLE).select(GAME_WITH_REVIEWS).eq("rom", true).order("title");
+    const { data, error } = await selectPlayableGames().order("title");
     throwIfError(error, "Failed to fetch games");
 
-    return data ?? [];
+    return addReviews(data ?? []);
 }
 
 /**
  * Send a GET request and retrieve a specific playable game by ID. Returns null if there is no such game, and throws if the request fails.
  */
 export async function getGameByIdRequest(id: number): Promise<Game | null> {
-    const { data, error } = await supabase.from(GAMES_TABLE).select(GAME_WITH_REVIEWS).eq("rom", true).eq("id", id).maybeSingle();
+    const { data, error } = await selectPlayableGames().eq("id", id).maybeSingle();
     throwIfError(error, `Failed to fetch game with id ${id}`);
 
-    return data;
+    return data ? (await addReviews([data]))[0] : null;
 }
 
 /**
@@ -111,10 +165,10 @@ export async function getGamesByIdsRequest(ids: number[]): Promise<Game[]> {
         return [];
     }
 
-    const { data, error } = await supabase.from(GAMES_TABLE).select(GAME_WITH_REVIEWS).eq("rom", true).in("id", ids);
+    const { data, error } = await selectPlayableGames().in("id", ids);
     throwIfError(error, "Failed to fetch games");
 
-    return data ?? [];
+    return addReviews(data ?? []);
 }
 
 
@@ -130,10 +184,10 @@ export async function getGamesByIdsRequest(ids: number[]): Promise<Game[]> {
  * Retrieve at most three playable games that have the supplied word in its title. Throws if the request fails.
  */
 export async function getThreeMatchingGamesRequest(word: string): Promise<Game[]> {
-    const { data, error } = await supabase.from(GAMES_TABLE).select(GAME_WITH_REVIEWS).eq("rom", true).ilike("title", `%${word}%`).limit(3);
+    const { data, error } = await selectPlayableGames().ilike("title", `%${word}%`).limit(3);
     throwIfError(error, "Failed to search games");
 
-    return data ?? [];
+    return addReviews(data ?? []);
 }
 
 

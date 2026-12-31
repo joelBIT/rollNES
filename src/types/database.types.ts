@@ -12,6 +12,627 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "12.2.3"
   }
+  catalog: {
+    Tables: {
+      accounts: {
+        Row: {
+          access_token: string | null
+          access_token_expires_at: string | null
+          account_id: string
+          created_at: string
+          id: string
+          id_token: string | null
+          password: string | null
+          provider_id: string
+          refresh_token: string | null
+          refresh_token_expires_at: string | null
+          scope: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_token?: string | null
+          access_token_expires_at?: string | null
+          account_id?: string
+          created_at?: string
+          id?: string
+          id_token?: string | null
+          password?: string | null
+          provider_id?: string
+          refresh_token?: string | null
+          refresh_token_expires_at?: string | null
+          scope?: string | null
+          updated_at: string
+          user_id?: string
+        }
+        Update: {
+          access_token?: string | null
+          access_token_expires_at?: string | null
+          account_id?: string
+          created_at?: string
+          id?: string
+          id_token?: string | null
+          password?: string | null
+          provider_id?: string
+          refresh_token?: string | null
+          refresh_token_expires_at?: string | null
+          scope?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      addresses: {
+        Row: {
+          city: string | null
+          country: string | null
+          created_at: string
+          id: number
+          street: string | null
+          updated_at: string | null
+          user_id: string
+          zip_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          id?: number
+          street?: string | null
+          updated_at?: string | null
+          user_id: string
+          zip_code?: string | null
+        }
+        Update: {
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          id?: number
+          street?: string | null
+          updated_at?: string | null
+          user_id?: string
+          zip_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "addresses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_contents: {
+        Row: {
+          article: number | null
+          article_id: number
+          created_at: string
+          heading: string | null
+          id: number
+          text: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          article?: number | null
+          article_id?: number
+          created_at?: string
+          heading?: string | null
+          id?: number
+          text?: string | null
+        }
+        Update: {
+          article?: number | null
+          article_id?: number
+          created_at?: string
+          heading?: string | null
+          id?: number
+          text?: string | null
+        }
+        Relationships: []
+      }
+      articles: {
+        Row: {
+          created_at: string
+          id: number
+          image: string | null
+          introduction: string | null
+          tags: string[] | null
+          text: string | null
+          title: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          image?: string | null
+          introduction?: string | null
+          tags?: string[] | null
+          text?: string | null
+          title?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          image?: string | null
+          introduction?: string | null
+          tags?: string[] | null
+          text?: string | null
+          title?: string | null
+        }
+        Relationships: []
+      }
+      auth_attempts: {
+        Row: {
+          action: string | null
+          created_at: string
+          id: number
+          key: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string | null
+          created_at?: string
+          id?: number
+          key?: string | null
+        }
+        Update: {
+          action?: string | null
+          created_at?: string
+          id?: number
+          key?: string | null
+        }
+        Relationships: []
+      }
+      contact_requests: {
+        Row: {
+          created_at: string
+          id: number
+          ip_address: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          ip_address: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          ip_address?: string
+        }
+        Relationships: []
+      }
+      countries: {
+        Row: {
+          label: string | null
+          value: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          label?: string | null
+          value?: string | null
+        }
+        Update: {
+          label?: string | null
+          value?: string | null
+        }
+        Relationships: []
+      }
+      faq: {
+        Row: {
+          answer: string
+          created_at: string
+          id: number
+          question: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer?: string
+          created_at?: string
+          id?: number
+          question?: string
+          type?: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          id?: number
+          question?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      favourites: {
+        Row: {
+          created_at: string
+          game_id: number
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_id: number
+          id?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: number
+          id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favourites_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favourites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      games: {
+        Row: {
+          category: string | null
+          cover: string | null
+          created_at: string
+          description: string | null
+          developer: string | null
+          id: number
+          players: number | null
+          publisher: string | null
+          release_date: string | null
+          rom: boolean
+          title: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          cover?: string | null
+          created_at?: string
+          description?: string | null
+          developer?: string | null
+          id?: number
+          players?: number | null
+          publisher?: string | null
+          release_date?: string | null
+          rom?: boolean
+          title?: string | null
+        }
+        Update: {
+          category?: string | null
+          cover?: string | null
+          created_at?: string
+          description?: string | null
+          developer?: string | null
+          id?: number
+          players?: number | null
+          publisher?: string | null
+          release_date?: string | null
+          rom?: boolean
+          title?: string | null
+        }
+        Relationships: []
+      }
+      news: {
+        Row: {
+          author: string | null
+          created_at: string
+          date: string | null
+          heading: string | null
+          id: number
+          image: string
+          published: string | null
+          text: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author?: string | null
+          created_at?: string
+          date?: string | null
+          heading?: string | null
+          id?: number
+          image?: string
+          published?: string | null
+          text?: string | null
+        }
+        Update: {
+          author?: string | null
+          created_at?: string
+          date?: string | null
+          heading?: string | null
+          id?: number
+          image?: string
+          published?: string | null
+          text?: string | null
+        }
+        Relationships: []
+      }
+      newsletter: {
+        Row: {
+          created_at: string
+          email: string
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email?: string
+          id?: number
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: number
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          bio: string | null
+          birth_date: string | null
+          created_at: string
+          first_name: string | null
+          id: number
+          image: string | null
+          last_name: string | null
+          phone: string | null
+          updated_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          birth_date?: string | null
+          created_at?: string
+          first_name?: string | null
+          id?: number
+          image?: string | null
+          last_name?: string | null
+          phone?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Update: {
+          bio?: string | null
+          birth_date?: string | null
+          created_at?: string
+          first_name?: string | null
+          id?: number
+          image?: string | null
+          last_name?: string | null
+          phone?: string | null
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reviews: {
+        Row: {
+          created_at: string
+          date: string | null
+          game_id: number | null
+          heading: string | null
+          id: number
+          rating: number | null
+          review: string | null
+          reviewer_id: string | null
+          reviewer_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          date?: string | null
+          game_id?: number | null
+          heading?: string | null
+          id?: number
+          rating?: number | null
+          review?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
+        }
+        Update: {
+          created_at?: string
+          date?: string | null
+          game_id?: number | null
+          heading?: string | null
+          id?: number
+          rating?: number | null
+          review?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
+        }
+        Relationships: []
+      }
+      sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          impersonated_by: string | null
+          ip_address: string
+          token: string
+          updated_at: string
+          user_agent: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          impersonated_by?: string | null
+          ip_address?: string
+          token: string
+          updated_at: string
+          user_agent?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          impersonated_by?: string | null
+          ip_address?: string
+          token?: string
+          updated_at?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      timeline: {
+        Row: {
+          created_at: string
+          id: number
+          image: string
+          text: string | null
+          title: string | null
+          year: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          image?: string
+          text?: string | null
+          title?: string | null
+          year?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          image?: string
+          text?: string | null
+          title?: string | null
+          year?: number | null
+        }
+        Relationships: []
+      }
+      users: {
+        Row: {
+          ban_expires: string | null
+          ban_reason: string | null
+          banned: boolean | null
+          created_at: string
+          email: string
+          email_verified: boolean
+          id: string
+          image: string | null
+          name: string
+          role: string | null
+          security_version: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ban_expires?: string | null
+          ban_reason?: string | null
+          banned?: boolean | null
+          created_at?: string
+          email?: string
+          email_verified?: boolean
+          id?: string
+          image?: string | null
+          name?: string
+          role?: string | null
+          security_version?: number
+          updated_at?: string
+        }
+        Update: {
+          ban_expires?: string | null
+          ban_reason?: string | null
+          banned?: boolean | null
+          created_at?: string
+          email?: string
+          email_verified?: boolean
+          id?: string
+          image?: string | null
+          name?: string
+          role?: string | null
+          security_version?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      verifications: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          identifier: string
+          updated_at: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          identifier?: string
+          updated_at?: string
+          value?: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          identifier?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       contact_messages: {
@@ -23,6 +644,7 @@ export type Database = {
           name: string | null
           subject: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -55,6 +677,7 @@ export type Database = {
           rom: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           cover: string
@@ -89,6 +712,7 @@ export type Database = {
           email: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string
@@ -114,6 +738,7 @@ export type Database = {
           phone: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           birth_date?: string | null
@@ -146,6 +771,7 @@ export type Database = {
           created_at: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           actor: string
           created_at?: string
@@ -170,6 +796,7 @@ export type Database = {
           reviewer_id: string | null
           reviewer_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date?: string
@@ -207,7 +834,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      developers: { Args: never; Returns: string[] }
+      developers: { Args: Record<PropertyKey, never>; Returns: string[] }
       games: {
         Args: {
           filter_category: string
@@ -235,7 +862,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      publishers: { Args: never; Returns: string[] }
+      publishers: { Args: Record<PropertyKey, never>; Returns: string[] }
     }
     Enums: {
       faq_type: "general" | "account" | "games"
@@ -365,6 +992,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  catalog: {
+    Enums: {},
+  },
   public: {
     Enums: {
       faq_type: ["general", "account", "games"],
