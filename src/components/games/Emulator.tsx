@@ -18,7 +18,7 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
     const { player1 } = useControllers();
     const phone = isPhone();
     const touch = useTouchScreen();
-    const { screenRef, reload, region, changeRegion, soundAvailable, error, setTouchButtons } = useEmulator(gameId, !phone);
+    const { screenRef, reset, region, changeRegion, soundAvailable, error, setTouchButtons } = useEmulator(gameId, !phone);
 
     if (phone) {
         return (
@@ -31,7 +31,7 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
     return (
         <section id="emulator" className={touch ? "has-touch" : undefined}>
             <section id="reload-emulator">
-                <button className="retro-button" onClick={reload}> Reset </button>
+                <button className="retro-button" onClick={reset}> Reset </button>
 
                 {error && <h3 className="message-failure" role="alert"> {error} </h3>}
                 {!soundAvailable && <h3 className="message-failure"> Sound needs a secure (HTTPS) connection </h3>}

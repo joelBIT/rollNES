@@ -15,7 +15,7 @@ const SHUTDOWN_TIMEOUT = 3000;      // Milliseconds the worker gets to store the
  *
  * @param gameId    The game to load.
  * @param enabled   Set to false to skip everything (for example on mobile devices). Hooks can't be called conditionally.
- * @returns         screenRef: attach to the element that should contain the canvas. reload: fetch the ROM again.
+ * @returns         screenRef: attach to the element that should contain the canvas. reset: restart the game.
  *                  region, changeRegion: the TV system. A change restarts a running game, if the player agrees.
  *                  setTouchButtons: the buttons held on the on-screen controls, which belong to player 1.
  *                  soundAvailable: false when the browser cannot play the sound.
@@ -23,7 +23,7 @@ const SHUTDOWN_TIMEOUT = 3000;      // Milliseconds the worker gets to store the
  */
 export function useEmulator(gameId: number, enabled: boolean = true): {
     screenRef: RefObject<HTMLDivElement | null>,
-    reload: () => void,
+    reset: () => void,
     region: RegionChoice,
     changeRegion: (region: RegionChoice) => void,
     soundAvailable: boolean,
@@ -34,6 +34,7 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
     const screenRef = useRef<HTMLDivElement>(null);
     const workerRef = useRef<Worker | null>(null);
     const gameStartedRef = useRef(false);       // Once true, the keys of the controllers belong to the game
+    const romRef = useRef<Uint8Array | null>(null);         // The downloaded ROM, kept for restarting the game
     const touchButtonsRef = useRef(0);          // Held on the on-screen controls
     const sendButtonsRef = useRef<(() => void) | null>(null);       // Sends gamepad and touch buttons to the running worker
     const configurationRef = useRef(getControllersConfiguration);
@@ -49,7 +50,7 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
     });
 
     /**
-     * Downloads the whole ROM and sends it to the worker. Used on start and by reload.
+     * Downloads the whole ROM and sends it to the worker. Used on start, and by reset if there is no copy to use.
      */
     const loadRom = useCallback(async (signal?: AbortSignal): Promise<void> => {
         setError(null);
@@ -61,14 +62,15 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
             }
 
             const rom = new Uint8Array(await response.arrayBuffer());       // The whole body, however large the ROM is
-            workerRef.current?.postMessage({ event: 'readFile', data: rom }, [rom.buffer]);
+            romRef.current = rom;
+            workerRef.current?.postMessage({ event: 'readFile', data: rom });        // A copy, the ROM stays here
         } catch (loadError) {
             if ((loadError as Error).name === "AbortError") {
                 return;
             }
 
             reportError(loadError);
-            setError("Could not load the game. Press reload to try again.");
+            setError("Could not load the game. Press Reset to try again.");
         }
     }, [gameId]);
 
@@ -115,6 +117,7 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
             } else if (data.event === 'stopped') {
                 gameStartedRef.current = false;
             } else if (data.event === 'error') {
+                romRef.current = null;      // The file may be what is wrong, so reset downloads it again
                 setError(data.message);
             } else if (apuBacklog === null) {
                 audioNode?.port.postMessage(data);          // Send address and data to the APU
@@ -298,6 +301,7 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
             worker.postMessage({ event: 'shutdown' });      // Closes itself when the progress is stored
             setTimeout(() => worker.terminate(), SHUTDOWN_TIMEOUT);
             workerRef.current = null;
+            romRef.current = null;
             gameStartedRef.current = false;
 
             audioNode?.disconnect();
@@ -326,5 +330,17 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         sendButtonsRef.current?.();
     }, []);
 
-    return { screenRef, reload: () => { loadRom(); }, region, changeRegion, soundAvailable, error, setTouchButtons };
+    /**
+     * Turns the console off and on again with the same cartridge.
+     */
+    function reset(): void {
+        if (romRef.current) {
+            setError(null);
+            workerRef.current?.postMessage({ event: 'readFile', data: romRef.current });
+        } else {
+            loadRom();
+        }
+    }
+
+    return { screenRef, reset, region, changeRegion, soundAvailable, error, setTouchButtons };
 }
