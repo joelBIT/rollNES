@@ -438,37 +438,37 @@ export type Database = {
       reviews: {
         Row: {
           created_at: string
-          date: string | null
-          game_id: number | null
+          date: string
+          game_id: number
           heading: string | null
           id: number
-          rating: number | null
+          rating: number
           review: string | null
           reviewer_id: string | null
-          reviewer_name: string | null
+          reviewer_name: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
-          date?: string | null
-          game_id?: number | null
+          date?: string
+          game_id: number
           heading?: string | null
           id?: number
-          rating?: number | null
+          rating: number
           review?: string | null
           reviewer_id?: string | null
-          reviewer_name?: string | null
+          reviewer_name?: string
         }
         Update: {
           created_at?: string
-          date?: string | null
-          game_id?: number | null
+          date?: string
+          game_id?: number
           heading?: string | null
           id?: number
-          rating?: number | null
+          rating?: number
           review?: string | null
           reviewer_id?: string | null
-          reviewer_name?: string | null
+          reviewer_name?: string
         }
         Relationships: [
           {
@@ -671,49 +671,6 @@ export type Database = {
         }
         Relationships: []
       }
-      games: {
-        Row: {
-          category: string
-          cover: string
-          created_at: string
-          description: string | null
-          developer: string
-          id: number
-          players: number
-          publisher: string
-          release_date: string
-          rom: boolean
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          category: string
-          cover: string
-          created_at?: string
-          description?: string | null
-          developer: string
-          id?: number
-          players: number
-          publisher: string
-          release_date: string
-          rom?: boolean
-          title: string
-        }
-        Update: {
-          category?: string
-          cover?: string
-          created_at?: string
-          description?: string | null
-          developer?: string
-          id?: number
-          players?: number
-          publisher?: string
-          release_date?: string
-          rom?: boolean
-          title?: string
-        }
-        Relationships: []
-      }
       newsletter: {
         Row: {
           created_at: string
@@ -792,40 +749,85 @@ export type Database = {
         }
         Relationships: []
       }
-      reviews: {
+    }
+    Views: {
+      games: {
         Row: {
-          created_at: string
-          date: string
-          game_id: number | null
-          heading: string | null
-          id: number
-          rating: number
-          review: string | null
-          reviewer_id: string | null
-          reviewer_name: string
+          category: string | null
+          cover: string | null
+          created_at: string | null
+          description: string | null
+          developer: string | null
+          id: number | null
+          players: number | null
+          publisher: string | null
+          release_date: string | null
+          rom: boolean | null
+          title: string | null
         }
         ComputedFields: never
         Insert: {
-          created_at?: string
-          date?: string
-          game_id?: number | null
-          heading?: string | null
-          id?: number
-          rating: number
-          review?: string | null
-          reviewer_id?: string | null
-          reviewer_name?: string
+          category?: string | null
+          cover?: string | null
+          created_at?: string | null
+          description?: string | null
+          developer?: string | null
+          id?: number | null
+          players?: number | null
+          publisher?: string | null
+          release_date?: string | null
+          rom?: boolean | null
+          title?: string | null
         }
         Update: {
-          created_at?: string
-          date?: string
+          category?: string | null
+          cover?: string | null
+          created_at?: string | null
+          description?: string | null
+          developer?: string | null
+          id?: number | null
+          players?: number | null
+          publisher?: string | null
+          release_date?: string | null
+          rom?: boolean | null
+          title?: string | null
+        }
+        Relationships: []
+      }
+      reviews: {
+        Row: {
+          created_at: string | null
+          date: string | null
+          game_id: number | null
+          heading: string | null
+          id: number | null
+          rating: number | null
+          review: string | null
+          reviewer_id: string | null
+          reviewer_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string | null
+          date?: string | null
           game_id?: number | null
           heading?: string | null
-          id?: number
-          rating?: number
+          id?: number | null
+          rating?: number | null
           review?: string | null
           reviewer_id?: string | null
-          reviewer_name?: string
+          reviewer_name?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          date?: string | null
+          game_id?: number | null
+          heading?: string | null
+          id?: number | null
+          rating?: number | null
+          review?: string | null
+          reviewer_id?: string | null
+          reviewer_name?: string | null
         }
         Relationships: [
           {
@@ -838,39 +840,8 @@ export type Database = {
         ]
       }
     }
-    Views: {
-      [_ in never]: never
-    }
     Functions: {
-      developers: { Args: Record<PropertyKey, never>; Returns: string[] }
-      games: {
-        Args: {
-          filter_category: string
-          filter_developer: string
-          filter_publisher: string
-          filter_title: string
-        }
-        Returns: {
-          category: string
-          cover: string
-          created_at: string
-          description: string | null
-          developer: string
-          id: number
-          players: number
-          publisher: string
-          release_date: string
-          rom: boolean
-          title: string
-        }[]
-        SetofOptions: {
-          from: "*"
-          to: "games"
-          isOneToOne: false
-          isSetofReturn: true
-        }
-      }
-      publishers: { Args: Record<PropertyKey, never>; Returns: string[] }
+      [_ in never]: never
     }
     Enums: {
       faq_type: "general" | "account" | "games"

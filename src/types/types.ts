@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Tables, TablesInsert } from "./database.types";
+import type { Tables } from "./database.types";
 
 export type AuthenticationRequest = {
     email: string,
@@ -13,12 +13,19 @@ export type RegistrationResult = {
     hasSession: boolean        // false when email confirmation is required before the user can sign in
 }
 
+type CatalogGame = Tables<{ schema: "catalog" }, "games">;
+type CatalogReview = Tables<{ schema: "catalog" }, "reviews">;
+
+/** The catalog allows empty columns. The app doesn't, so requests.ts fills them in. */
+type Filled<Row, Columns extends keyof Row> = { [Column in Columns]: NonNullable<Row[Column]> };
+
 // Only the columns the app selects, kept in sync with the select strings in requests.ts
-export type Review = Pick<Tables<"reviews">, "id" | "game_id" | "reviewer_name" | "date" | "heading" | "rating" | "review" | "reviewer_id">;
-export type CreateReview = Pick<TablesInsert<"reviews">, "game_id" | "heading" | "rating" | "review" | "reviewer_name">;
-export type Game = Pick<Tables<"games">, "id" | "title" | "publisher" | "developer" | "category" | "players" | "cover" | "release_date" | "description"> & {
-    reviews: Review[]
-};
+export type Review = Pick<CatalogReview, "id" | "game_id" | "heading" | "review" | "reviewer_id"> & Filled<CatalogReview, "reviewer_name" | "date" | "rating">;
+export type CreateReview = Filled<CatalogReview, "game_id" | "heading" | "rating" | "review" | "reviewer_name">;
+export type Game = Pick<CatalogGame, "id" | "description"> &
+    Filled<CatalogGame, "title" | "publisher" | "developer" | "category" | "players" | "cover" | "release_date"> & {
+        reviews: Review[]
+    };
 
 export type RetroUser = {       // User of this application
     id: string,
