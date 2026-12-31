@@ -13,7 +13,6 @@ import "./SearchDropdown.css";
  * Dropdown section containing a simple search field and some game recommendations.
  */
 export function SearchDropdown({show, toggleShowDropdown, topGames}: {show: boolean, toggleShowDropdown: () => void, topGames: Game[]}): ReactElement {
-    const [isShowing, setIsShowing] = useState<boolean>(show);
     const [gameName, setGameName] = useState<string>("");
     const [gameMatches, setGameMatches] = useState<Game[]>([]);
     const [isSearching, setIsSearching] = useState<boolean>(false);
@@ -23,10 +22,9 @@ export function SearchDropdown({show, toggleShowDropdown, topGames}: {show: bool
     const term = gameName.trim();
 
     useEffect(() => {
-        setIsShowing(show);
         setGameName("");
-        if (inputRef && inputRef.current) {
-            inputRef.current.focus();
+        if (show) {
+            inputRef.current?.focus();
         }
     }, [show]);
 
@@ -92,7 +90,8 @@ export function SearchDropdown({show, toggleShowDropdown, topGames}: {show: bool
 
     return (
         <section id="search-dropdown">
-            <section id="search-inner-content" className={isShowing ? "dropdown" : "accordion-panel"}>
+            {/* inert: the closed panel only has no height, so it could still be focused */}
+            <section id="search-inner-content" className={show ? "dropdown" : "accordion-panel"} inert={!show}>
                 <section id="search-recommendations">
                     <form id="search-area" role="search" className="search-input__field" name="simpleSearch" action={searchGames}>
                         <input
@@ -105,7 +104,6 @@ export function SearchDropdown({show, toggleShowDropdown, topGames}: {show: bool
                             autoComplete="off"
                             name="simple-search"
                             type="search"
-                            autoFocus
                         />
                     </form>
 
