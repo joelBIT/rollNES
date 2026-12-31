@@ -21,19 +21,20 @@ export function FilterAccordion({values, title, filterName}: {values: string[], 
 
     return (
         <section className="game-filters-panel__accordion">
-            <article className="filter-card-header" onClick={() => setIsShowingValues(!isShowingValues)}> 
-                <div className={isShowingValues ? "filter-open" : "filter-closed"} />
-                <h5 className="filter-card-title"> {title} </h5>
-            </article>
+            <button type="button" className="plain-button filter-card-header" aria-expanded={isShowingValues} onClick={() => setIsShowingValues(!isShowingValues)}> 
+                <span className={isShowingValues ? "filter-open" : "filter-closed"} aria-hidden="true" />
+                <span className="filter-card-title"> {title} </span>
+            </button>
 
             {
                 values.filter(value => matchesFilter(filterName, value) > 0 || isApplied(value)).map(value => 
-                    <article className={isShowingValues ? "filter-card-collapsible dropdown" : "filter-card-collapsible"} key={value}>
+                    <article className={isShowingValues ? "filter-card-collapsible dropdown" : "filter-card-collapsible"} key={value} inert={!isShowingValues}>
                         <section className="filter-card-body">
                             <section className="filter-card-body-data">
                                 <input 
                                     type="checkbox" 
                                     name={`filter-${value}`} 
+                                    aria-label={value}
                                     checked={isApplied(value)}
                                     onChange={(e) => e.target.checked ? addFilter(filterName, value) : removeFilter(filterName, value)}
                                 />

@@ -35,41 +35,51 @@ export function NavIcons({toggleShowDropdown, isDropdownShowing}: {toggleShowDro
                     <li 
                         className={`icons-navbar__list-element ${isDropdownShowing ? "showing-dropdown" : ""}`} 
                         title="Search games" 
-                        onClick={() => toggleShowDropdown()}
                     >
-                        <span className="material-symbols-outlined"> search </span>
+                        <button type="button" className="plain-button" aria-label="Search games" aria-expanded={isDropdownShowing} onClick={() => toggleShowDropdown()}>
+                            <span className="material-symbols-outlined" aria-hidden="true"> search </span>
+                        </button>
                     </li>
 
                     {
                         isAuthenticated ?
                             <li
                                 className="icons-navbar__list-element"
-                                onClick={() => navigate(URL_DASHBOARD_PAGE)}
                                 title="Dashboard"
                             >
-                                <span className="material-symbols-outlined"> dashboard </span>
+                                <button type="button" className="plain-button" aria-label="Dashboard" onClick={() => navigate(URL_DASHBOARD_PAGE)}>
+                                    <span className="material-symbols-outlined" aria-hidden="true"> dashboard </span>
+                                </button>
                             </li>
                             :
                             <li
                                 className={`icons-navbar__list-element ${showAccountMenu ? "showing-account" : ""}`}
-                                onClick={() => setShowAccountMenu(!showAccountMenu)}
                                 title="Account"
                             >
-                                <span className="material-symbols-outlined"> person </span>
+                                <button type="button" className="plain-button" aria-label="Account" aria-expanded={showAccountMenu} onClick={() => setShowAccountMenu(!showAccountMenu)}>
+                                    <span className="material-symbols-outlined" aria-hidden="true"> person </span>
+                                </button>
                             </li>
                     }
 
                     <li 
                         className="icons-navbar__list-element" 
-                        onClick={() => setShowFavourites(!showFavourites)}
                         title="Favourite games"
                     >
-                        <span className="material-symbols-outlined"> 
-                            favorite
-                            { 
-                                favourites.length > 0 ? <span className="favourites-indicator" aria-label={`${favourites.length} favourite games`}></span> : <></> 
-                            }
-                        </span>
+                        <button 
+                            type="button" 
+                            className="plain-button" 
+                            aria-label={favourites.length > 0 ? `Favourite games (${favourites.length})` : "Favourite games"} 
+                            aria-expanded={showFavourites} 
+                            onClick={() => setShowFavourites(!showFavourites)}
+                        >
+                            <span className="material-symbols-outlined" aria-hidden="true"> 
+                                favorite
+                                { 
+                                    favourites.length > 0 ? <span className="favourites-indicator"></span> : <></> 
+                                }
+                            </span>
+                        </button>
                     </li>
                 </ul>
             </nav>

@@ -20,7 +20,9 @@ export function TopGameCard({game, close}: { game: Game, close: () => void}): Re
         <section className="top-game-card">
             <img src={COVER_URL + game.cover} className="cartridge-cover" alt="nes cover" />
 
-            <h3 className="top-game__title" onClick={goToGamePage}> {game.title} </h3>
+            <h3 className="top-game__title">
+                <button type="button" className="plain-button" onClick={goToGamePage}> {game.title} </button>
+            </h3>
         </section>
     );
 }

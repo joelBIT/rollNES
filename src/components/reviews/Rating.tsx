@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Star } from "./Star";
+import { pluralize } from "../../utils";
 
 import "./Rating.css";
 
@@ -21,7 +22,16 @@ export function Rating({rating, setRating}: {rating: number, setRating?: (rating
             {
                 Array.from({ length: 5 }).map((_, index: number) => (
                     setRating ? 
-                        <div className="clickable-star" key={index} onClick={() => setRating(index + 1)}> <Star width={getWidth(index)} /> </div>
+                        <button 
+                            type="button" 
+                            className="plain-button clickable-star" 
+                            key={index} 
+                            aria-label={pluralize(index + 1, "star")} 
+                            aria-pressed={rating === index + 1} 
+                            onClick={() => setRating(index + 1)}
+                        > 
+                            <Star width={getWidth(index)} /> 
+                        </button>
                         : 
                         <Star key={index} width={getWidth(index)} />
                     ))

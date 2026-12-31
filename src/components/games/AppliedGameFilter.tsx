@@ -11,12 +11,12 @@ export function AppliedGameFilter({filter}: {filter: AppliedFilter}): ReactEleme
     const { removeFilter } = useGames();
 
     return (
-        <section className="appliedFilter" title="Remove Filter" onClick={() => removeFilter(filter.type, filter.value)}>
-            <h2 className="appliedFilter__text">
+        <button type="button" className="plain-button appliedFilter" title="Remove Filter" onClick={() => removeFilter(filter.type, filter.value)}>
+            <span className="appliedFilter__text">
                 {filter.type.charAt(0).toUpperCase() + filter.type.slice(1, filter.type.length)}: {filter.value}
-            </h2>
+            </span>
 
-            <h2 className="appliedFilter__cross"> &#x274c; </h2>
-        </section>
+            <span className="appliedFilter__cross" aria-hidden="true"> &#x274c; </span>
+        </button>
     )
 }

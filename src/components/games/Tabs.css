@@ -22,6 +22,10 @@
             transition: 0.2s color ease-in-out;
         }
 
+        &:focus-visible {
+            outline-offset: -2px;       /* The bar cuts off what is outside it */
+        }
+
         & .tab-label {
             flex: 1;
             text-align: center;

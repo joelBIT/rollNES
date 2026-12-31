@@ -29,7 +29,9 @@ export function FavouriteCard({game, close}: {game: Game, close: () => void}): R
                     {game.title} 
                 </NavLink>
 
-                <h2 className="favourite-card__button" onClick={() => removeFavouriteById(game.id)}> Remove </h2>
+                <h2 className="favourite-card__button">
+                    <button type="button" className="plain-button" aria-label={`Remove ${game.title}`} onClick={() => removeFavouriteById(game.id)}> Remove </button>
+                </h2>
             </section>
         </section>
     );

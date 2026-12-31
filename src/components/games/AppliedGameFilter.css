@@ -9,6 +9,7 @@
 
     & .appliedFilter__text {
         display: flex;
+        font-weight: bold;
         font-family: 'ivy-presto-headline-light';
         color: var(--color-footer-text);
         font-size: 1rem;

@@ -107,6 +107,11 @@
                 & .favourite-heart {
                     padding-right: 1rem;
                 }
+
+                & .favourite-heart--filled {
+                    font-size: 1.5em;
+                    font-weight: bold;
+                }
             }
 
             & .game-details__heading {

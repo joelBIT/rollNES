@@ -51,7 +51,7 @@ function AnswerTwo(): ReactNode {
     return (
         <section className="answer-section">
             <p className="answer-section__text">
-                Mappers implemented for the RollNES emulator are mapper 0, 1, 2, 3, 4, 7, 9, 66, and 69. Check out the
+                The number of mappers implemented for the RollNES emulator are at the moment approximately 100. Check out the
                 <Link className="answer-section__link" target="_blank" to="https://github.com/joelBIT/nes-emulator"> emulator github page </Link>
                 for the most up-to-date list of supported mappers.
             </p>

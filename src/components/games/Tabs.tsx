@@ -11,18 +11,18 @@ import "./Tabs.css";
  */
 export function Tabs({titles, active, setActive}: {titles: string[], active: string, setActive: (tab: string) => void}): ReactElement {
     return (
-        <section className="tabs" role="tablist">
+        <section className="tabs">
             {
                 titles.map((title: string) => (
-                    <section
+                    <button
+                        type="button"
                         key={title}
-                        role="tab"
-                        aria-selected={active === title}
-                        className={active === title ? "tab selected" : "tab"}
+                        aria-pressed={active === title}
+                        className={active === title ? "plain-button tab selected" : "plain-button tab"}
                         onClick={() => setActive(title)}
                     >
-                        <h2 className="tab-label">{title}</h2>
-                    </section>
+                        <span className="tab-label">{title}</span>
+                    </button>
                 ))
             }
         </section>

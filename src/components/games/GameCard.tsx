@@ -42,14 +42,20 @@ export function GameCard({game}: { game: Game}): ReactElement {
                         <p> {pluralize(game.reviews?.length ?? 0, "review")} </p>
                     </section>
 
-                    <section className="game-favourite-icon" onClick={favourite ? () => removeFavouriteById(game.id) : () => addFavourite(game)}>
+                    <button 
+                        type="button" 
+                        className="plain-button game-favourite-icon" 
+                        aria-label={favourite ? `Remove ${game.title} from favourites` : `Add ${game.title} as favourite`} 
+                        aria-pressed={favourite} 
+                        onClick={favourite ? () => removeFavouriteById(game.id) : () => addFavourite(game)}
+                    >
                         {
                             favourite ? 
-                                <h2 className="favourite-heart">&#x2764;&#xfe0f;</h2> 
+                                <span className="favourite-heart favourite-heart--filled" aria-hidden="true">&#x2764;&#xfe0f;</span> 
                                 : 
-                                <span className="material-symbols-outlined favourite-heart"> favorite </span>
+                                <span className="material-symbols-outlined favourite-heart" aria-hidden="true"> favorite </span>
                         }
-                    </section>
+                    </button>
                 </section>
             </section>
         </section>

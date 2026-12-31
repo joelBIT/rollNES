@@ -149,6 +149,24 @@ body {
 * BUTTONS *
 **********/
 
+/* A button that looks like the text or icon in it. :where() lets any class override these */
+:where(.plain-button) {
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-decoration: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+:where(.plain-button:focus-visible) {
+    outline: 2px solid var(--color-active-link);
+    outline-offset: 2px;
+}
+
 .retro-button {
     border: 1px solid var(--color-border);
     border-radius: 6px;
