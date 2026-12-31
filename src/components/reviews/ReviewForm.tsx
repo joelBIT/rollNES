@@ -8,6 +8,8 @@ import { getErrorMessage, reportError } from "../../errors";
 
 import "./ReviewForm.css";
 
+const MAX_NAME_LENGTH = 60;         // The database's limit for reviewer names
+
 /**
  * Form used to create reviews for a game with the supplied gameId.
  */
@@ -19,7 +21,7 @@ export function ReviewForm({gameId, updateReviews}: {gameId: number, updateRevie
     const { user } = useUser();
     const { loadGames } = useGames();
     // Falls back to the profile name, which may arrive after the first render because the user is loaded asynchronously
-    const defaultName = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+    const defaultName = [user?.first_name, user?.last_name].filter(Boolean).join(" ").slice(0, MAX_NAME_LENGTH);
     const [typedName, setTypedName] = useState<string | null>(null);   // null means the user has not edited the name
     const name = typedName ?? defaultName;
     const [title, setTitle] = useState<string>('');
@@ -110,7 +112,7 @@ export function ReviewForm({gameId, updateReviews}: {gameId: number, updateRevie
                         value={name}
                         className="input-field"
                         readOnly={nameLocked}
-                        maxLength={100}
+                        maxLength={MAX_NAME_LENGTH}
                         autoComplete="off" 
                         required
                     />
