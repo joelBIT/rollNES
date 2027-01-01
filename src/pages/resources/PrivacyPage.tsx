@@ -41,6 +41,31 @@ export default function PrivacyPage(): ReactElement {
                     <li><b>Usage information</b> including information regarding your interaction with the Services, including how and when you interact with or navigate the Services.</li>
                 </ul>
             </section>
+
+            <section className="privacy-sections">
+                <h2 className="privacy-sections__heading"> Playing Together in Game Rooms </h2>
+
+                <p className="privacy-sections__text">
+                    Signed in users can play a game together in a game room. When you create or join a room, RollNES stores which account is in it,
+                    the chosen game and when you were last there. If you create a room, your first name and the chosen game are shown to other
+                    signed in users.
+                </p>
+
+                <p className="privacy-sections__text">
+                    The two players' browsers are normally connected directly to each other. The game's picture and sound, and the guest's button
+                    presses, are sent over that connection and are not stored by RollNES. Your camera and microphone are not used. Because the
+                    connection is direct, <b>the other player can learn your IP address</b> and other details about your network connection. Only
+                    play with others if you are comfortable with this.
+                </p>
+
+                <p className="privacy-sections__text">
+                    To set up the connection, your browser contacts a STUN server operated by Google, which tells it the public IP address it can
+                    be reached at. Google thereby receives your IP address, and handles it according to the
+                    {" "}<a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>. The messages
+                    that set up the connection, which include network addresses, are passed between the players through Supabase, the provider of
+                    RollNES' database and sign in.
+                </p>
+            </section>
         </main>
     );
 }
