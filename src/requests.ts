@@ -328,7 +328,8 @@ export async function sendContactMessageRequest(message: TablesInsert<"contact_m
 const ROOM_ERRORS: Record<string, string> = {
     room_closed: "This room has been closed",
     room_full: "This room already has two players",
-    no_such_game: "That game cannot be played by two"
+    no_such_game: "That game cannot be played by two",
+    rate_limited: "You are creating rooms too quickly. Please try again later."
 };
 
 /**
