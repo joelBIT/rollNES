@@ -45,13 +45,13 @@ export default function LandingPage(): ReactElement {
 
                 <section id="landing-promises-list">
                     <section className="landing-promises">
-                        <img src="/response.webp" alt="Fast Response image" />
+                        <img src="/fast-connection.svg" alt="Fast connection image" />
                         <h2 className="landing-promises-list__heading"> Fast Response Times </h2>
                     </section>
 
                     <section className="landing-promises">
-                        <img src="/wishlist.webp" alt="Wishlist image" />
-                        <h2 className="landing-promises-list__heading"> Wishlist Achievements </h2>
+                        <img src="/play-with-friends.svg" alt="Play with friends image" />
+                        <h2 className="landing-promises-list__heading"> Play With Friends </h2>
                     </section>
                 </section>
             </section>
