@@ -23,9 +23,27 @@
             gap: 0.5rem;
         }
 
-        & select {
-            max-width: 16rem;
-            padding: 0.3rem;
+        & select,
+        ::picker(select) {
+            appearance: base-select;
+            align-items: center;
+            width: fit-content;
+            min-width: 70px;
+            font-family: "brandon-grotesque", sans-serif;
+            padding: 0.1rem;
+            cursor: pointer;
+            border: none;
+            outline: none;
+            background-color: transparent;
+            color: var(--color-active-link);
+
+            & .game-select__options {
+                box-shadow: rgba(100, 100, 111, 0.2) 0px 7px 29px 0px;
+                border: 1px solid var(--color-border);
+                border-radius: 3px;
+                color: black;
+                background-color: var(--cream);
+            } 
         }
 
         & button:disabled {
@@ -67,5 +85,13 @@
         aspect-ratio: 256 / 240;
         image-rendering: pixelated;
         background-color: var(--color-black);
+    }
+}
+
+@media(max-width: 700px) {
+    .rooms-page {
+        & .rooms-create {
+            flex-direction: column;
+        }
     }
 }

@@ -113,7 +113,7 @@ export function NavIcons({toggleShowDropdown, isDropdownShowing}: {toggleShowDro
                     <li> Personalized settings and services </li>
                     <li> Store controller configurations </li>
                     <li> Track your reviews </li>
-                    <li> Create and view a wishlist </li>
+                    <li> Play games with other users </li>
                 </ul>
             </section>
 

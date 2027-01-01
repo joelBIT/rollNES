@@ -67,9 +67,16 @@ export default function LobbyPage(): ReactElement {
             <form className="rooms-create" onSubmit={createRoom}>
                 <label>
                     Game
-                    <select value={gameId} onChange={(event) => setGameId(event.target.value)} required>
-                        <option value=""> {loadStatus === "loading" ? "Loading games..." : "Choose a game"} </option>
-                        {twoPlayerGames.map(game => <option key={game.id} value={game.id}>{game.title}</option>)}
+                    <select 
+                        id="game-select"
+                        value={gameId} 
+                        onChange={(event) => setGameId(event.target.value)} 
+                        required
+                    >
+                        <optgroup className="game-select__options">
+                            <option value=""> {loadStatus === "loading" ? "Loading games..." : "Choose a game"} </option>
+                            {twoPlayerGames.map(game => <option key={game.id} value={game.id}>{game.title}</option>)}
+                        </optgroup>
                     </select>
                 </label>
                 <button type="submit" className="retro-button" disabled={creating || !gameId}> Create room </button>
