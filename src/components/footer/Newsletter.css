@@ -85,6 +85,11 @@
                 &:active {
                     filter: brightness(0.6);
                 }
+
+                &:disabled {
+                    cursor: default;
+                    filter: brightness(0.5);
+                }
             }
         }
 

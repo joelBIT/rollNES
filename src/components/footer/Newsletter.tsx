@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useActionState, useEffect, useState, type ReactElement } from "react";
 import { NavLink } from "react-router";
 import { subscribeToNewsletterRequest } from "../../requests";
 import { URL_RIGHTS_PAGE } from "../../utils";
@@ -14,6 +14,8 @@ export function Newsletter(): ReactElement {
     const [email, setEmail] = useState<string>('');
     const [isError, setIsError] = useState<boolean>(false);
 
+    const [, submitAction, isPending] = useActionState(subscribe, undefined);       // Pending until subscribe is done
+
     useEffect(() => {
         if (!message || isError) {
             return;
@@ -26,7 +28,7 @@ export function Newsletter(): ReactElement {
     /**
      * Show message to indicate if the subscription succeeded or not.
      */
-    async function subscribe(formData: FormData): Promise<void> {
+    async function subscribe(_previous: undefined, formData: FormData): Promise<undefined> {
         const address = String(formData.get("newsletter-form-email") ?? "").trim().toLowerCase();
 
         try {
@@ -53,7 +55,7 @@ export function Newsletter(): ReactElement {
                     message ? <h2 className={isError ? "message-failure" : "message-success"}> { message }</h2> : <></>
                 }
 
-                <form id="newsletter-form" name="newsletter-form" action={subscribe}>
+                <form id="newsletter-form" name="newsletter-form" action={submitAction}>
                     <input 
                         id="newsletter-form-email" 
                         name="newsletter-form-email" 
@@ -65,7 +67,7 @@ export function Newsletter(): ReactElement {
                         required
                     />
 
-                    <button type="submit"> Subscribe </button>
+                    <button type="submit" disabled={isPending}> Subscribe </button>
                 </form>
 
                 <section id="newsletter-disclaimer">

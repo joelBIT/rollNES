@@ -12,6 +12,7 @@ import "./LoginPage.css";
  */
 export default function LoginPage(): ReactElement {
     const [message, setMessage] = useState<string>('');
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
     const navigate = useNavigate();
     const { login } = useUser();
     const emailRef = useRef<HTMLInputElement>(null);
@@ -23,6 +24,7 @@ export default function LoginPage(): ReactElement {
     async function signIn(event: React.FormEvent<HTMLFormElement>): Promise<void> {
         event.preventDefault();
         setMessage('');
+        setIsSubmitting(true);
         const request: AuthenticationRequest = {
             email: emailRef.current?.value ?? "",
             password: passwordRef.current?.value ?? ""
@@ -36,6 +38,8 @@ export default function LoginPage(): ReactElement {
             setMessage(getErrorMessage(error, "Login failed"));
             passwordRef.current?.select();      // Keep the email, highlight the password so it can be retyped
             passwordRef.current?.focus();
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
@@ -76,7 +80,7 @@ export default function LoginPage(): ReactElement {
                         />
                     </section>
 
-                    <button type="submit" className="nes-button"> Sign in </button>
+                    <button type="submit" className="nes-button" disabled={isSubmitting}> Sign in </button>
                 </form>
 
                 <div className="divider">OR</div>

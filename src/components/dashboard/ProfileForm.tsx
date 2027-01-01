@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useActionState, useEffect, useState, type ReactElement } from "react";
 import { useUser } from "../../hooks/useUser";
 import { getErrorMessage, reportError } from "../../errors";
 
@@ -14,6 +14,8 @@ export function ProfileForm(): ReactElement {
     const [firstName, setFirstName] = useState<string>(user?.first_name ?? "");
     const [lastName, setLastName] = useState<string>(user?.last_name ?? "");
 
+    const [, submitAction, isPending] = useActionState(updateProfile, undefined);       // Pending until updateProfile is done
+
     useEffect(() => {
         setFirstName(user?.first_name ?? "");
         setLastName(user?.last_name ?? "");
@@ -22,7 +24,7 @@ export function ProfileForm(): ReactElement {
     /**
      * Store profile information.
      */
-    async function updateProfile(): Promise<void> {
+    async function updateProfile(): Promise<undefined> {
         setMessage('');
         setIsError(false);
 
@@ -46,7 +48,7 @@ export function ProfileForm(): ReactElement {
     }
 
     return (
-        <form id="profileForm" autoComplete="off" action={updateProfile}>
+        <form id="profileForm" autoComplete="off" action={submitAction}>
             <section className="form-group">
                 <label className="form-control__label" htmlFor="profile-form-email"> Email </label>
                 <input 
@@ -95,7 +97,7 @@ export function ProfileForm(): ReactElement {
                 message ? <h2 className={isError ? "message-failure" : "message-success"}> {message} </h2> : <></>
             }
 
-            <button type="submit" className="retro-button update-button" disabled={!user}> Update </button>
+            <button type="submit" className="retro-button update-button" disabled={!user || isPending}> Update </button>
         </form>
     )
 }
