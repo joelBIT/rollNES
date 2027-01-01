@@ -31,7 +31,15 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
     return (
         <section id="emulator" className={touch ? "has-touch" : undefined}>
             <section id="reload-emulator">
-                <button className="retro-button" onClick={reset}> Reset </button>
+                <button 
+                    className="retro-button" 
+                    onClick={(event) => { 
+                        event.currentTarget.blur();     // Or Enter and Space would press it again and lose the progress
+                        reset(); 
+                    }}
+                > 
+                    Reset 
+                </button>
 
                 {error && <h3 className="message-failure" role="alert"> {error} </h3>}
                 {!soundAvailable && <h3 className="message-failure"> Sound needs a secure (HTTPS) connection </h3>}
