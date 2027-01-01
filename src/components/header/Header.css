@@ -23,12 +23,3 @@ header {
         }
     }
 }
-
-@media (max-width: 500px) {
-    header {
-        & #rollnes-logo {
-            position: absolute;
-            left: 43%;
-        }
-    }
-}
