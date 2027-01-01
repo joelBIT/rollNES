@@ -43,7 +43,7 @@ export default function LoginPage(): ReactElement {
         <main id="loginPage">
             <section id="login-section">
                 <h1 className="login-section__heading"> WELCOME BACK </h1>
-                <p className="login-section__text"> Sign in to your existing account for personalized services. </p>
+                <p className="login-section__text"> sign in to your existing account for personalized services. </p>
 
                 <form id="login-form" autoComplete="off" onSubmit={signIn}>
                     <input autoComplete="false" name="hidden" type="text" style={{"display": "none"}} />
