@@ -9,6 +9,7 @@ RollNES is a website for games released for the Nintendo Entertainment System (N
 - Game pages with details, ratings and player reviews
 - Save favourite games
 - User accounts with a dashboard
+- Game rooms, where two signed in users play together online
 
 ### Emulator
 - Keyboard and gamepad support for two players, with configurable buttons
@@ -19,6 +20,21 @@ RollNES is a website for games released for the Nintendo Entertainment System (N
 - Runs in a Web Worker, with sound processed in an AudioWorklet
 
 Playing requires a desktop or tablet browser. Tablets and other touch screens get on-screen controls for player 1. Sound requires HTTPS or localhost.
+
+## Playing together
+
+Signed in users find the game rooms behind the people icon in the header.
+
+1. Choose a game for two players and create a room. You are player 1, and the game runs in your browser.
+2. Another user joins the room from the list and clicks **Play as player 2**.
+
+The guest gets the picture and sound from the host's browser, and sends back button presses, directly between the two over WebRTC. Supabase Realtime is used to set up the connection.
+
+- The guest needs a keyboard or gamepad, and uses the player 1 controls.
+- The host has to keep the window visible, as the game pauses when it is hidden.
+- Some games for two players take turns, so the guest's buttons only work during their turn.
+- There is no TURN relay server, so players behind strict networks may not be able to connect.
+- A user can create up to 10 rooms an hour.
 
 ## Controls
 
@@ -38,7 +54,8 @@ The first gamepad you use belongs to player 1 and the next one to player 2.
 
 - React 19, React Router and TypeScript
 - Vite
-- Supabase (database, authentication and file storage)
+- Supabase (database, authentication, file storage and Realtime)
+- WebRTC, for playing together
 
 ## Screenshots
 
