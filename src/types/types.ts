@@ -76,4 +76,15 @@ export type Controllers = Record<PlayerNumber, GameController>;
 
 export type SortOrder = "oldest" | "newest" | "name";
 
+/** A room that two players play a game in, as listed in the lobby */
+export interface GameRoom {
+    id: string;
+    game_id: number;
+    host_name: string;
+    is_full: boolean;
+    is_mine: boolean;
+}
+
+export type RoomRole = "host" | "guest";
+
 export type LoadStatus = "loading" | "ready" | "error";

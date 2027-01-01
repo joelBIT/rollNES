@@ -1,4 +1,5 @@
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
+import { hostGame } from "../../lib/netplay";
 import { useControllers } from "../../hooks/useControllers";
 import { useEmulator } from "../../hooks/useEmulator";
 import { useTouchScreen } from "../../hooks/useTouchScreen";
@@ -13,12 +14,22 @@ const PANEL_ORDER: ButtonId[] = ["up", "down", "left", "right", "select", "start
 
 /**
  * The Emulator should be run on the App if using a phone. Touch screens get on-screen controls.
+ *
+ * @param room      The ID of a game room to host: a player who joins it is player 2.
  */
-export function Emulator({gameId}: {gameId: number}): ReactElement {
+export function Emulator({gameId, room}: {gameId: number, room?: string}): ReactElement {
     const { player1 } = useControllers();
     const phone = isPhone();
     const touch = useTouchScreen();
-    const { screenRef, reset, region, changeRegion, soundAvailable, error, setTouchButtons } = useEmulator(gameId, !phone);
+    const { screenRef, reset, region, changeRegion, soundAvailable, error, setTouchButtons, setRemoteButtons, getStream } = useEmulator(gameId, !phone);
+    const [roomStatus, setRoomStatus] = useState<string>("Opening the room...");
+
+    // After useEmulator's own effects, so there is a game to send
+    useEffect(() => {
+        if (room && !phone) {
+            return hostGame(room, { getStream, onButtons: setRemoteButtons, onStatus: setRoomStatus });
+        }
+    }, [room, phone, getStream, setRemoteButtons]);
 
     if (phone) {
         return (
@@ -41,6 +52,7 @@ export function Emulator({gameId}: {gameId: number}): ReactElement {
                     Reset 
                 </button>
 
+                {room && <h3 className="reload-emulator__hint" role="status"> {roomStatus} </h3>}
                 {error && <h3 className="message-failure" role="alert"> {error} </h3>}
                 {!soundAvailable && <h3 className="message-failure"> Sound needs a secure (HTTPS) connection </h3>}
 

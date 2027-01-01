@@ -2,7 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 import { RequestError } from "./errors";
 import { getSearchWords } from "./utils";
-import type { AuthenticationRequest, CreateReview, Game, RegisterRequest, RegistrationResult, RetroUser, Review } from "./types/types";
+import type { AuthenticationRequest, CreateReview, Game, GameRoom, RoomRole, RegisterRequest, RegistrationResult, RetroUser, Review } from "./types/types";
 import type { Tables, TablesInsert } from "./types/database.types";
 
 const GAMES_TABLE = "games";
@@ -314,4 +314,68 @@ export function subscribeToAuthChanges(callback: (user: RetroUser | null) => voi
 export async function sendContactMessageRequest(message: TablesInsert<"contact_messages">): Promise<void> {
     const { error } = await supabase.from(CONTACT_MESSAGES_TABLE).insert(message);
     throwIfError(error, "Could not send your message");
+}
+
+
+
+
+
+
+/**************
+ * GAME ROOMS *
+ **************/
+
+const ROOM_ERRORS: Record<string, string> = {
+    room_closed: "This room has been closed",
+    room_full: "This room already has two players",
+    no_such_game: "That game cannot be played by two"
+};
+
+/**
+ * Open a room for a game. A room the user already has is closed. Returns the ID of the new one.
+ */
+export async function createGameRoomRequest(gameId: number): Promise<string> {
+    const { data, error } = await supabase.rpc("create_game_room", { p_game_id: gameId });
+
+    if (error || !data) {
+        throw new RequestError(ROOM_ERRORS[error?.message ?? ""] ?? "Could not create the room", error);
+    }
+
+    return data;
+}
+
+export async function getGameRoomsRequest(): Promise<GameRoom[]> {
+    const { data, error } = await supabase.rpc("list_game_rooms");
+    throwIfError(error, "Could not load the rooms");
+
+    return data ?? [];
+}
+
+/**
+ * Enter a room, as its host or, if the seat is free, as its guest.
+ */
+export async function joinGameRoomRequest(roomId: string): Promise<{ role: RoomRole, gameId: number }> {
+    const { data, error } = await supabase.rpc("join_game_room", { p_room: roomId });
+    const room = data?.[0];
+
+    if (error || !room) {
+        throw new RequestError(ROOM_ERRORS[error?.message ?? ""] ?? "Could not enter the room", error);
+    }
+
+    return { role: room.role === "host" ? "host" : "guest", gameId: room.game_id };
+}
+
+/**
+ * Tell the backend that the user is still in the room. Returns false if the room is gone, or the user's seat in it.
+ */
+export async function keepGameRoomRequest(roomId: string): Promise<boolean> {
+    const { data, error } = await supabase.rpc("keep_game_room", { p_room: roomId });
+    throwIfError(error, "Lost contact with the room");
+
+    return data === true;
+}
+
+export async function leaveGameRoomRequest(roomId: string): Promise<void> {
+    const { error } = await supabase.rpc("leave_game_room", { p_room: roomId });
+    throwIfError(error, "Could not leave the room");
 }

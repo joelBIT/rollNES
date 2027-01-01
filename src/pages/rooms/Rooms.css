@@ -1,0 +1,71 @@
+.rooms-page {
+    align-items: center;
+    gap: 1rem;
+    padding: 2rem 1rem;
+    text-align: center;
+    background-color: var(--color-games-background);
+
+    & .rooms-title {
+        font-family: regular-gibson, sans-serif;
+        letter-spacing: 1px;
+    }
+
+    & .rooms-create {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 1rem;
+
+        & label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        & select {
+            max-width: 16rem;
+            padding: 0.3rem;
+        }
+
+        & button:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+    }
+
+    & .rooms-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        width: min(100%, 36rem);
+        list-style: none;
+
+        & li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.75rem;
+            border: 1px solid var(--color-border);
+            border-radius: 6px;
+            background-color: var(--color-white);
+            text-align: left;
+        }
+
+        & a {
+            text-decoration: none;
+        }
+    }
+
+    & .rooms-emulator {
+        align-self: stretch;
+    }
+
+    & .rooms-video {
+        width: min(100%, 768px);
+        aspect-ratio: 256 / 240;
+        image-rendering: pixelated;
+        background-color: var(--color-black);
+    }
+}

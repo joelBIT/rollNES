@@ -12,6 +12,7 @@ export const URL_LOGIN_PAGE = "/login";
 export const URL_NOT_FOUND_PAGE = "*";
 export const URL_PRIVACY_PAGE = "/privacy";
 export const URL_REGISTER_PAGE = "/register";
+export const URL_ROOMS_PAGE = "/rooms";
 export const URL_RIGHTS_PAGE = "/rights";
 export const URL_TEAM_PAGE = "/team";
 export const URL_TERMS_PAGE = "/terms";

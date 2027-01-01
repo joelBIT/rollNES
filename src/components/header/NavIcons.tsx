@@ -2,7 +2,7 @@ import { useState, type ReactElement } from "react";
 import { NavLink, useNavigate } from "react-router";
 import { useUser } from "../../hooks/useUser.tsx";
 import { useFavourites } from "../../hooks/useFavourites.tsx";
-import { URL_DASHBOARD_PAGE, URL_LOGIN_PAGE, URL_REGISTER_PAGE } from "../../utils.ts";
+import { URL_DASHBOARD_PAGE, URL_LOGIN_PAGE, URL_REGISTER_PAGE, URL_ROOMS_PAGE } from "../../utils.ts";
 import { FavouriteMenu } from "../index.ts";
 
 import "./NavIcons.css";
@@ -40,6 +40,18 @@ export function NavIcons({toggleShowDropdown, isDropdownShowing}: {toggleShowDro
                             <span className="material-symbols-outlined" aria-hidden="true"> search </span>
                         </button>
                     </li>
+
+                    {
+                        isAuthenticated &&
+                            <li
+                                className="icons-navbar__list-element"
+                                title="Game rooms"
+                            >
+                                <button type="button" className="plain-button" aria-label="Game rooms" onClick={() => { closeAllOverlays(); navigate(URL_ROOMS_PAGE); }}>
+                                    <span className="material-symbols-outlined" aria-hidden="true"> group </span>
+                                </button>
+                            </li>
+                    }
 
                     {
                         isAuthenticated ?

@@ -841,7 +841,24 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      create_game_room: { Args: { p_game_id: number }; Returns: string }
+      is_game_room_member: { Args: { p_topic: string }; Returns: boolean }
+      join_game_room: {
+        Args: { p_room: string }
+        Returns: { game_id: number; role: string }[]
+      }
+      keep_game_room: { Args: { p_room: string }; Returns: boolean }
+      leave_game_room: { Args: { p_room: string }; Returns: undefined }
+      list_game_rooms: {
+        Args: never
+        Returns: {
+          game_id: number
+          host_name: string
+          id: string
+          is_full: boolean
+          is_mine: boolean
+        }[]
+      }
     }
     Enums: {
       faq_type: "general" | "account" | "games"

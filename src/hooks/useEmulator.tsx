@@ -18,6 +18,8 @@ const SHUTDOWN_TIMEOUT = 3000;      // Milliseconds the worker gets to store the
  * @returns         screenRef: attach to the element that should contain the canvas. reset: restart the game.
  *                  region, changeRegion: the TV system. A change restarts a running game, if the player agrees.
  *                  setTouchButtons: the buttons held on the on-screen controls, which belong to player 1.
+ *                  setRemoteButtons: the buttons held by a player on another computer, who is player 2.
+ *                  getStream: the picture and sound of the game, for sending to that player, or null if there is none.
  *                  soundAvailable: false when the browser cannot play the sound.
  *                  error: a message if the emulator or the ROM could not be loaded, or the game stopped.
  */
@@ -28,7 +30,9 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
     changeRegion: (region: RegionChoice) => void,
     soundAvailable: boolean,
     error: string | null,
-    setTouchButtons: (buttons: number) => void
+    setTouchButtons: (buttons: number) => void,
+    setRemoteButtons: (buttons: number) => void,
+    getStream: () => MediaStream | null
 } {
     const { getControllersConfiguration, padBindings } = useControllers();
     const screenRef = useRef<HTMLDivElement>(null);
@@ -36,7 +40,9 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
     const gameStartedRef = useRef(false);       // Once true, the keys of the controllers belong to the game
     const romRef = useRef<Uint8Array | null>(null);         // The downloaded ROM, kept for restarting the game
     const touchButtonsRef = useRef(0);          // Held on the on-screen controls
-    const sendButtonsRef = useRef<(() => void) | null>(null);       // Sends gamepad and touch buttons to the running worker
+    const remoteButtonsRef = useRef(0);         // Held by a player on another computer
+    const sendButtonsRef = useRef<(() => void) | null>(null);       // Sends gamepad, touch and remote buttons to the running worker
+    const getStreamRef = useRef<(() => MediaStream) | null>(null);
     const configurationRef = useRef(getControllersConfiguration);
     const padBindingsRef = useRef(padBindings);
     const [region, setRegion] = useState<RegionChoice>(() => readItem("region") ?? "Auto");
@@ -105,6 +111,16 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
 
         workerRef.current = worker;
         const audioContext = new AudioContext();
+        let soundOut: MediaStreamAudioDestinationNode | null = null;      // Made when a stream is first asked for
+
+        getStreamRef.current = () => {
+            if (!soundOut) {
+                soundOut = audioContext.createMediaStreamDestination();
+                audioNode?.connect(soundOut);
+            }
+
+            return new MediaStream([...canvas.captureStream(60).getVideoTracks(), ...soundOut.stream.getAudioTracks().map(track => track.clone())]);      // Clones, as the caller may stop them
+        };
 
         // Writes to the APU made before the audio had loaded, null once there is no need to keep any
         let apuBacklog: { writes: unknown[], end: number, region?: string } | null =
@@ -148,6 +164,9 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
 
                 audioNode = new AudioWorkletNode(audioContext, "apu-worklet");
                 audioNode.connect(audioContext.destination);
+                if (soundOut) {
+                    audioNode.connect(soundOut);
+                }
                 if (apuBacklog?.writes.length) {
                     audioNode.port.postMessage(apuBacklog);     // Their moment has passed, so the APU applies them at once, in order
                 }
@@ -207,9 +226,9 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         let padButtons: number[] = PLAYERS.map(() => 0);
         let sentButtons: (number | null)[] = PLAYERS.map(() => 0);
 
-        // Player 1 may use the touch controls and a gamepad at once
+        // Player 1 may use the touch controls and a gamepad at once, and player 2 may be on another computer
         function sendButtons(): void {
-            const buttons = padButtons.map((value, player) => player === 0 ? value | touchButtonsRef.current : value);
+            const buttons = padButtons.map((value, player) => value | (player === 0 ? touchButtonsRef.current : remoteButtonsRef.current));
 
             if (buttons.some((value, i) => value !== sentButtons[i])) {
                 sentButtons = buttons;
@@ -245,6 +264,12 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         function onBlur(): void {
             touchButtonsRef.current = 0;        // A finger still down reports again when it moves
             worker.postMessage({ event: 'releaseAll' });
+
+            if (remoteButtonsRef.current) {         // A remote player's window has not lost its focus
+                sentButtons = PLAYERS.map(() => null);
+                padButtons = PLAYERS.map(() => 0);
+                sendButtons();
+            }
         }
 
         // That released the gamepads' buttons too. One still held on return can be read, so all are sent again
@@ -291,7 +316,9 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
             document.removeEventListener("pointerdown", resumeAudio, true);
             document.removeEventListener("pointerup", resumeAudio, true);
             sendButtonsRef.current = null;
+            getStreamRef.current = null;
             touchButtonsRef.current = 0;
+            remoteButtonsRef.current = 0;
             document.removeEventListener("visibilitychange", onVisibilityChange);
             window.removeEventListener("blur", onBlur);
             window.removeEventListener("focus", onFocus);
@@ -330,6 +357,20 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         sendButtonsRef.current?.();
     }, []);
 
+    const setRemoteButtons = useCallback((buttons: number): void => {
+        remoteButtonsRef.current = buttons;
+        sendButtonsRef.current?.();
+    }, []);
+
+    const getStream = useCallback((): MediaStream | null => {
+        try {
+            return getStreamRef.current?.() ?? null;
+        } catch (streamError) {
+            reportError(streamError);           // Not every browser can capture a canvas that a worker draws on
+            return null;
+        }
+    }, []);
+
     /**
      * Turns the console off and on again with the same cartridge.
      */
@@ -342,5 +383,5 @@ export function useEmulator(gameId: number, enabled: boolean = true): {
         }
     }
 
-    return { screenRef, reset, region, changeRegion, soundAvailable, error, setTouchButtons };
+    return { screenRef, reset, region, changeRegion, soundAvailable, error, setTouchButtons, setRemoteButtons, getStream };
 }
