@@ -2,16 +2,7 @@
 
 RollNES is a website for games released for the Nintendo Entertainment System (NES). You can browse the games, read and write reviews, and play them in the browser. I created the emulator (also called RollNES) myself using JavaScript. It can be found in my _**nes-emulator**_ project here on GitHub. The site is built with React.
 
-## Features
-
-### Site
-- Browse, search and filter games
-- Game pages with details, ratings and player reviews
-- Save favourite games
-- User accounts with a dashboard
-- Game rooms, where two signed in users play together online
-
-### Emulator
+## Emulator
 - Keyboard and gamepad support for two players, with configurable buttons
 - Touch controls on tablets, for player 1
 - Automatic or manual choice of TV system (NTSC or PAL)
